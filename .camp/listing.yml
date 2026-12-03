@@ -1,0 +1,47 @@
+# CAMP listing (camp-registry.org): read with its screenshots from git at each `v*` tag.
+# Validate with `mdl camp lint`; the screenshots block is rewritten by `mdl shots` from
+# docs/screenshots/shots.json. Template: moodle-dev/templates/camp/listing.yml.
+name: Course discoverability
+summary: Decide who may learn that a course or category exists - listed, unlisted or public - so unlisted ones are named only to people entitled to them.
+description: |
+  Course discoverability owns one decision per course and per course category: **who may learn
+  that it exists.** It is for sites that keep some courses out of listings (a programme for one
+  cohort, a course sold or applied for separately) without hiding them.
+
+  - **Listed** (the default): a course or category like any other.
+  - **Unlisted**: named only to people who are enrolled (also from a later date), have an
+    application awaiting a decision, could enrol right now, will be enrolled once they complete
+    another course, or are staff. The course stays visible and keeps working through a direct link.
+  - **Public**: in addition to being listed, its landing page may be served to visitors who are not
+    logged in on a site that forces login, so a pasted link shows a preview. It needs a separate
+    capability.
+
+  The state is edited from the course settings form and from a page of its own in each category's
+  navigation, which previews who still sees the category. Two settings choose the default state of
+  a new course and of a course restored from a backup that carries none, and a button applies the
+  default to courses that predate it. The plugin exposes a small API so themes and blocks can ask
+  the same questions, and two report builder data sources list every course and category with its
+  state.
+
+  Requires Moodle 5.3 on this branch (one branch per Moodle version). It works with the core
+  enrolment methods and, when present, `enrol_apply`, `enrol_conditional` and
+  `enrol_coursecompleted`. Three capabilities: `local/unlistedcourses:publish`,
+  `local/unlistedcourses:managecategorystate` and `local/unlistedcourses:publishcategory`.
+
+  Personal data: two tables, `local_unlistedcourses_state` and `local_unlistedcourses_catstate`,
+  with a row only for an unlisted or public course or category: the state, the user who last
+  changed it and when. The rows go with the course or category; the Privacy API exports the
+  change and, on a deletion request, detaches the user while leaving the state in place.
+labels:
+  - fully-free
+links:
+  docs: https://github.com/uaiblaine/moodle-local_unlistedcourses/blob/main/docs/developer-guide.md
+  issues: https://github.com/uaiblaine/moodle-local_unlistedcourses/issues
+  changelog: https://github.com/uaiblaine/moodle-local_unlistedcourses/blob/main/CHANGELOG.md
+screenshots:
+  - path: docs/screenshots/camp/01-course-discoverability.png
+    caption: "The Discoverability field in the course settings form, set to Unlisted"
+  - path: docs/screenshots/camp/02-category-state.png
+    caption: "A category's own discoverability page, with a preview of who still sees it while it is unlisted"
+  - path: docs/screenshots/camp/03-settings.png
+    caption: "Plugin settings: the default state of new and restored courses, and applying it to existing courses"
