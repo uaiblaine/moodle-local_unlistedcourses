@@ -3,7 +3,8 @@
     "name": "course-discoverability",
     "user": "admin",
     "theme": "boost",
-    "url": "/course/edit.php?id=145",
+    "url": "/course/edit.php?id=180",
+    "viewport": "1440x1100",
     "caption": "The Discoverability field in the course settings form, set to Unlisted",
     "camp": true
   },
@@ -11,8 +12,8 @@
     "name": "category-state",
     "user": "admin",
     "theme": "boost",
-    "url": "/local/unlistedcourses/category.php?id=17",
-    "caption": "A category's own discoverability page, with a preview of who still sees it while it is unlisted",
+    "url": "/local/unlistedcourses/category.php?id=40",
+    "caption": "A category's own discoverability page, with a preview of who still sees the category while it is unlisted",
     "camp": true
   },
   {
