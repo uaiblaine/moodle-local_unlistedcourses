@@ -23,7 +23,7 @@ description: |
   the same questions, and two report builder data sources list every course and category with its
   state.
 
-  Requires Moodle 5.3 on this branch (one branch per Moodle version). It works with the core
+  Requires Moodle 5.2 on this branch (one branch per Moodle version). It works with the core
   enrolment methods and, when present, `enrol_apply`, `enrol_conditional` and
   `enrol_coursecompleted`. Three capabilities: `local/unlistedcourses:publish`,
   `local/unlistedcourses:managecategorystate` and `local/unlistedcourses:publishcategory`.
@@ -37,11 +37,11 @@ labels:
 links:
   docs: https://github.com/uaiblaine/moodle-local_unlistedcourses/blob/main/docs/developer-guide.md
   issues: https://github.com/uaiblaine/moodle-local_unlistedcourses/issues
-  changelog: https://github.com/uaiblaine/moodle-local_unlistedcourses/blob/main/CHANGELOG.md
+  changelog: https://github.com/uaiblaine/moodle-local_unlistedcourses/blob/MOODLE_502_STABLE/CHANGELOG.md
 screenshots:
   - path: docs/screenshots/camp/01-course-discoverability.png
     caption: "The Discoverability field in the course settings form, set to Unlisted"
   - path: docs/screenshots/camp/02-category-state.png
-    caption: "A category's own discoverability page, with a preview of who still sees it while it is unlisted"
+    caption: "A category's own discoverability page, with a preview of who still sees the category while it is unlisted"
   - path: docs/screenshots/camp/03-settings.png
     caption: "Plugin settings: the default state of new and restored courses, and applying it to existing courses"
