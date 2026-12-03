@@ -1,2 +1,2 @@
-# Ship lang/pt_br again: the package would carry strings in a language other than English.
-s/\/lang\/pt_br\s+export-ignore\n//;
+# Export-ignore /lang/pt_br again: a GitHub download or release zip would lack that translation.
+s{\z}{/lang/pt_br export-ignore\n};
