@@ -42,6 +42,6 @@ screenshots:
   - path: docs/screenshots/camp/01-course-discoverability.png
     caption: "The Discoverability field in the course settings form, set to Unlisted"
   - path: docs/screenshots/camp/02-category-state.png
-    caption: "A category's own discoverability page, with a preview of who still sees it while it is unlisted"
+    caption: "A category's own discoverability page, with a preview of who still sees the category while it is unlisted"
   - path: docs/screenshots/camp/03-settings.png
     caption: "Plugin settings: the default state of new and restored courses, and applying it to existing courses"
