@@ -1,0 +1,27 @@
+[
+  {
+    "name": "course-discoverability",
+    "user": "admin",
+    "theme": "boost",
+    "url": "/course/edit.php?id=180",
+    "viewport": "1440x1100",
+    "caption": "The Discoverability field in the course settings form, set to Unlisted",
+    "camp": true
+  },
+  {
+    "name": "category-state",
+    "user": "admin",
+    "theme": "boost",
+    "url": "/local/unlistedcourses/category.php?id=40",
+    "caption": "A category's own discoverability page, with a preview of who still sees the category while it is unlisted",
+    "camp": true
+  },
+  {
+    "name": "settings",
+    "user": "admin",
+    "theme": "boost",
+    "url": "/admin/settings.php?section=local_unlistedcourses",
+    "caption": "Plugin settings: the default state of new and restored courses, and applying it to existing courses",
+    "camp": true
+  }
+]
