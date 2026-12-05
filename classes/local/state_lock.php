@@ -60,6 +60,9 @@ final class state_lock {
     /** @var string The resource of {@see category_relist()}; no row resource can take this name. */
     public const RELIST_RESOURCE = 'category_relist';
 
+    /** @var string The resource of {@see backfill_queue()}; no row resource can take this name. */
+    public const BACKFILL_RESOURCE = 'backfill_queue';
+
     /**
      * Take the lock on one course's state.
      *
@@ -98,6 +101,20 @@ final class state_lock {
      */
     public static function category_relist(): \core\lock\lock {
         return self::acquire(self::RELIST_RESOURCE);
+    }
+
+    /**
+     * Take the lock under which the default backfill is looked for and queued.
+     *
+     * Not a state lock: it covers {@see default_backfill::queue()}'s look for a queued task and
+     * its queueing, so that two confirmations at once queue one task. It is taken alone, never
+     * with a row lock.
+     *
+     * @return \core\lock\lock The lock, to be released in a finally block.
+     * @throws state_busy_exception When another confirmation holds it past the timeout.
+     */
+    public static function backfill_queue(): \core\lock\lock {
+        return self::acquire(self::BACKFILL_RESOURCE);
     }
 
     /**

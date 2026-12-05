@@ -445,4 +445,132 @@ final class default_backfill_test extends \advanced_testcase {
         $this->assertStringContainsString(get_string('applydefault_changed', 'local_unlistedcourses'), $output);
         $this->assertNull(default_backfill::queued_task());
     }
+
+    /**
+     * Without a record of the default, a cutoff at or before the epoch is no moment the page showed, and queues nothing.
+     *
+     * The control is a moment just past, which is.
+     *
+     * @return void
+     */
+    public function test_queue_refuses_a_cutoff_at_or_before_the_epoch(): void {
+        $this->resetAfterTest();
+        $admin = (int) get_admin()->id;
+        $clock = $this->mock_clock_with_frozen(self::CHOSEN + 5000);
+        $this->choose_default(discoverability::STATE_DEFAULT, self::CHOSEN);
+        set_config(discoverability::SETTING_DEFAULT, discoverability::STATE_UNLISTED, 'local_unlistedcourses');
+        $this->assertNull(default_backfill::recorded_cutoff(), 'Precondition: no record holds the current value.');
+
+        foreach ([0, -5] as $cutoff) {
+            $this->assertFalse(default_backfill::is_current_cutoff($cutoff), "The cutoff {$cutoff} was taken as current.");
+            $this->assertNull(default_backfill::queue($admin, $cutoff), "The cutoff {$cutoff} was queued.");
+            $this->assertNull(default_backfill::queued_task());
+        }
+
+        // Control: a moment just past is what the page showed.
+        $this->assertNotNull(default_backfill::queue($admin, $clock->time() - 10));
+    }
+
+    /**
+     * The backfill refuses a chunk size below one before it reads or writes anything.
+     *
+     * @return void
+     */
+    public function test_run_refuses_a_chunk_size_below_one(): void {
+        $this->resetAfterTest();
+        $courseid = $this->course_created_at(self::CHOSEN - 1000);
+
+        foreach ([0, -1] as $chunksize) {
+            try {
+                default_backfill::run(discoverability::STATE_UNLISTED, self::CHOSEN, 2, null, $chunksize);
+                $this->fail("The chunk size {$chunksize} was taken.");
+            } catch (\coding_exception $e) {
+                $this->assertStringContainsString('at least one course at a time', $e->getMessage());
+            }
+        }
+        $this->assertFalse($this->row($courseid));
+
+        // Control: one course at a time is a chunk size.
+        default_backfill::run(discoverability::STATE_UNLISTED, self::CHOSEN, 2, null, 1);
+        $this->assertNotFalse($this->row($courseid));
+    }
+
+    /**
+     * Two confirmations at once queue one task: the look for a queued one and the queueing run under one lock.
+     *
+     * The other confirmation is played by the fixture lock factory: once while it holds the lock past
+     * the timeout, and once finishing its queueing the moment this one is granted the lock. Both times
+     * this confirmation queues nothing. Its cutoff and user differ from the other's, so core's own
+     * duplicate check would let it in. The control is the same confirmation alone.
+     *
+     * @return void
+     */
+    public function test_a_confirmation_racing_another_queues_nothing(): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/local/unlistedcourses/tests/fixtures/state_lock_factory.php');
+        $this->resetAfterTest();
+        $admin = (int) get_admin()->id;
+        $this->choose_default(discoverability::STATE_UNLISTED);
+        $CFG->lock_factory = '\\' . \local_unlistedcourses\fixtures\state_lock_factory::class;
+        $factory = \local_unlistedcourses\fixtures\state_lock_factory::class;
+
+        $factory::reset();
+        $factory::$held = [state_lock::BACKFILL_RESOURCE];
+        $this->assertNull(default_backfill::queue($admin, self::CHOSEN), 'Queued while another confirmation held the lock.');
+        $this->assertNull(default_backfill::queued_task());
+
+        $factory::reset();
+        $factory::$ongranted = function (): void {
+            $other = apply_default_state::create(discoverability::STATE_UNLISTED, self::CHOSEN - 1, 2);
+            \core\task\manager::queue_adhoc_task($other, true);
+        };
+        $this->assertNull(default_backfill::queue($admin, self::CHOSEN), 'Queued beside the task the other confirmation queued.');
+        $this->assertContains('get:' . state_lock::BACKFILL_RESOURCE, $factory::$log);
+        $this->assertCount(1, \core\task\manager::get_adhoc_tasks('\\' . apply_default_state::class));
+
+        // Control: alone, the confirmation queues its task.
+        \core\task\manager::delete_adhoc_task((int) default_backfill::queued_task()->get_id());
+        $factory::reset();
+        $this->assertNotNull(default_backfill::queue($admin, self::CHOSEN));
+        $factory::reset();
+    }
+
+    /**
+     * A task whose administrator was deleted before the cron ran names nobody on the rows it writes.
+     *
+     * The control is a task queued by a live administrator, which names them. Each task's cutoff
+     * reaches its own course only, and both courses exist before the default is chosen, so neither
+     * has a row the creation default wrote.
+     *
+     * @return void
+     */
+    public function test_a_task_whose_administrator_was_deleted_names_nobody(): void {
+        $this->resetAfterTest();
+        $courses = [
+            'control, live' => $this->course_created_at(self::CHOSEN - 1000),
+            'deleted since' => $this->course_created_at(self::CHOSEN - 100),
+        ];
+        $cutoffs = ['control, live' => self::CHOSEN - 500, 'deleted since' => self::CHOSEN];
+        $this->choose_default(discoverability::STATE_UNLISTED);
+        $generator = $this->getDataGenerator();
+
+        foreach (['control, live' => false, 'deleted since' => true] as $case => $deleted) {
+            $legacy = $courses[$case];
+            $this->assertFalse($this->row($legacy), "{$case}: precondition, no row yet.");
+            $user = $generator->create_user();
+            $task = apply_default_state::create(discoverability::STATE_UNLISTED, $cutoffs[$case], (int) $user->id);
+            \core\task\manager::queue_adhoc_task($task, true);
+            if ($deleted) {
+                delete_user($user);
+            }
+
+            ob_start();
+            $this->run_all_adhoc_tasks();
+            ob_end_clean();
+
+            $row = $this->row($legacy);
+            $this->assertNotFalse($row, "{$case}: the task ran.");
+            $this->assertSame($deleted ? 0 : (int) $user->id, (int) $row->usermodified, $case);
+        }
+    }
 }
