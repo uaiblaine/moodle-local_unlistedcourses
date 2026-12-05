@@ -123,9 +123,13 @@ Two more answers about the current user and a course, for the theme and blocks t
 Somebody may discover an unlisted course when any of these holds:
 
 - they are actively enrolled, or enrolled on an enabled instance from a start date still ahead;
-- they have an application awaiting a decision or on its waiting list - an `enrol_apply` row that
-  is not active and whose end date is unset or still ahead, which is `enrol_apply`'s own queue
-  rule (without this term, applying would make the course vanish the moment you applied);
+- they have an application awaiting a decision or on its waiting list - an `enrol_apply` row on an
+  enabled instance that is not active and whose end date is unset or still ahead, which is
+  `enrol_apply`'s own queue rule (without this term, applying would make the course vanish the
+  moment you applied). `enrol_apply` writes an awaiting application with the suspended status, so a
+  learner whose approved enrolment is suspended, with no end date or one still ahead, is back in
+  that plugin's queue and keeps discovering the course: on such an instance, unenrol them, put
+  their end date in the past or disable the instance to take it away, not suspend them;
 - they could enrol right now (their next action is open or guest), each method asked what its own
   enrolment page asks:
   `enrol_self::can_self_enrol()`; for an `enrol_apply` build that provides `allow_apply()`, that
@@ -365,10 +369,17 @@ the move leaves held back, keep their state. Before the move the plugin only rec
 states are held back; it acts after core has deleted the category, so a deletion core aborts
 changes no state.
 
-Three limits. A course or category whose state is still being changed by somebody else when the
+Four limits. A course or category whose state is still being changed by somebody else when the
 deletion finishes (the plugin waits five seconds) is skipped: it stays public, and the skip is
 written to the site log as "Public discoverability state kept after a category deletion", in the
-context of that course or category, whatever the site's debugging level. On the management page there is a short interval between core
+context of that course or category, whatever the site's debugging level. The deletion settles under
+the same site-wide lock as taking a category out of the unlisted state, so a category above being
+listed again at that moment is read before or after it, never half-way; when that lock is held for
+longer than the wait, what the move made public is taken back all the same, and every public course
+or category the move left held back is written to the site log in the same way, because the
+listing that held the lock may still make it public. The web service deletes in one transaction,
+which the lock cannot span: a category above that is listed again while such a deletion is still
+committing is decided on the tree as it was before the move. On the management page there is a short interval between core
 moving the courses and the category being deleted during which a moved public course is already
 served; the web service does the whole deletion in one transaction, so it has no such interval.
 And when core fails while moving the courses, the subcategories have already moved under the new

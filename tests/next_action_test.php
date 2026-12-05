@@ -228,7 +228,7 @@ final class next_action_test extends \advanced_testcase {
             'scheduled' => ['manual', $enabled, $on, 3 * DAYSECS, 0, access::RELATIONSHIP_SCHEDULED, true],
             'pending' => ['apply', $enabled, $off, 0, 0, access::RELATIONSHIP_PENDING, true],
             'waitlisted' => ['apply', $enabled, self::WAIT, 0, 0, access::RELATIONSHIP_WAITLISTED, true],
-            'waitlisted on a disabled instance' => ['apply', $disabled, self::WAIT, 0, 0, access::RELATIONSHIP_WAITLISTED, true],
+            'waitlisted on a disabled instance' => ['apply', $disabled, self::WAIT, 0, 0, access::RELATIONSHIP_NONE, false],
             'suspended' => ['manual', $enabled, $off, 0, 0, access::RELATIONSHIP_SUSPENDED, false],
             'expired' => ['manual', $enabled, $on, -10 * DAYSECS, -5 * DAYSECS, access::RELATIONSHIP_EXPIRED, false],
             'lapsed application' => ['apply', $enabled, $off, -10 * DAYSECS, -5 * DAYSECS, access::RELATIONSHIP_EXPIRED, false],

@@ -6,6 +6,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+Version `2026100515`: the fixes of the 2026-12-04 external audit. No database changes.
+
+### Security
+
+- Deleting a category with its contents moved now settles under the site-wide lock that taking a
+  category out of the unlisted state takes. A category above being listed again at the same moment
+  could predict that the deleted category still held a public course back, while the deletion read
+  the category above as still unlisted: each left the course alone, and it became public with
+  nobody asked to publish it. When that lock is busy, the deletion takes back what is public now and
+  logs each public row the move left held back.
+- An `enrol_apply` application or waiting-list row on a disabled instance no longer names an
+  unlisted course to its holder, nor keeps a teacher whose only enrolment it is staff of the
+  course: a disabled method ties nobody to the course, as in Moodle's own `is_enrolled()`. The
+  README says how to take an unlisted course away from a learner of an `enrol_apply` instance,
+  since suspending one puts them back in that plugin's queue.
+- Restoring a backup without the plugin's element into a new course no longer fails the whole
+  restore when the course's state is busy while the restore default is written: the restore
+  completes and logs it, as it already did for a state carried by the backup.
+- "Apply the default to existing courses" queues one task when two administrators confirm at once,
+  refuses a cutoff at or before the epoch, and a task whose administrator was deleted before the
+  cron ran records the rows as written by nobody. The backfill refuses a chunk size below one.
+- A call that changes no state, reading a state another request wrote, resets this request's
+  answers composed from the old one. The listing probe ignores empty entries of the enabled
+  enrolment methods setting and compares plugin names strictly, and an `enrol_conditional` answer
+  that is neither empty nor a condition result refuses the route instead of failing the listing.
+
 ### Changed
 
 - Release zips and GitHub downloads now carry `lang/pt_br`, with every other language in the
