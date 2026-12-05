@@ -37,7 +37,10 @@ use local_unlistedcourses\local\default_backfill;
  * administrator confirmed the count. The task re-reads the default before writing: when it
  * no longer holds the state queued, the administrator has changed their mind since, and
  * nothing is written. It never throws over that, nor over custom data it cannot read,
- * because a throwing adhoc task is retried for ever.
+ * because a throwing adhoc task is retried for ever. An administrator deleted since is not
+ * named on the rows: they are recorded as written by nobody, as a privacy deletion leaves the
+ * rows that user wrote before. The capability is not asked again: the confirmation asked it,
+ * as core's own queued administrative tasks do.
  *
  * @package    local_unlistedcourses
  * @copyright  2026 Anderson Blaine
@@ -82,6 +85,11 @@ class apply_default_state extends adhoc_task {
         $state = isset($data->state) ? (int) $data->state : discoverability::STATE_DEFAULT;
         $cutoff = isset($data->cutoff) ? (int) $data->cutoff : 0;
         $userid = isset($data->userid) ? (int) $data->userid : 0;
+        if ($userid > 0 && !default_backfill::user_is_live($userid)) {
+            /* Deleted since the confirmation: nobody is named, the shape a privacy deletion leaves
+               on the rows the administrator wrote before. */
+            $userid = 0;
+        }
 
         $progress = $this->get_progress();
         if ($state !== default_backfill::state_to_apply()) {

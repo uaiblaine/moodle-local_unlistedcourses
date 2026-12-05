@@ -142,6 +142,11 @@ class restore_local_unlistedcourses_plugin extends restore_local_plugin {
      * new course, an overwrite of configuration or a template restore
      * ({@see restore_course_task::build()}); only the first gets the default.
      *
+     * A busy state is logged and the course restores without the default, as in
+     * {@see process_local_unlistedcourses_state()}: the new course's row exists before this
+     * runs, so the default backfill, which inserts without the lock, can have written its first
+     * row meanwhile, and a lock held past the timeout must not abort the whole restore.
+     *
      * @return void
      */
     protected function after_execute_course() {
@@ -151,6 +156,10 @@ class restore_local_unlistedcourses_plugin extends restore_local_plugin {
         $courseid = (int) $this->task->get_courseid();
         $userid = (int) $this->task->get_userid();
         // The default is never public, so the publish gate in set_state() is never reached from here.
-        discoverability::set_state($courseid, discoverability::get_restore_default(), $userid);
+        try {
+            discoverability::set_state($courseid, discoverability::get_restore_default(), $userid);
+        } catch (state_busy_exception $e) {
+            $this->task->log(get_string('restore_statebusy', 'local_unlistedcourses'), backup::LOG_WARNING);
+        }
     }
 }

@@ -122,8 +122,9 @@ class default_backfill {
      * Whether a cutoff shown on an earlier page may still be queued.
      *
      * With a record, only that record's time: a default saved again since moved it. Without
-     * one the cutoff offered was the moment the page was shown, so any moment up to now is
-     * what the administrator saw, and nothing later is.
+     * one the cutoff offered was the moment the page was shown, so any moment after the epoch and
+     * up to now is what the administrator saw, and nothing later or earlier is: the page never
+     * offers zero or a negative time.
      *
      * @param int $cutoff The cutoff the confirmation showed.
      * @return bool True when it may be queued.
@@ -133,7 +134,7 @@ class default_backfill {
         if ($recorded !== null) {
             return $cutoff === $recorded;
         }
-        return $cutoff <= \core\di::get(\core\clock::class)->time();
+        return $cutoff > 0 && $cutoff <= \core\di::get(\core\clock::class)->time();
     }
 
     /**
@@ -187,6 +188,18 @@ class default_backfill {
     }
 
     /**
+     * Whether a user still exists and is not deleted, so that a row may name them.
+     *
+     * @param int $userid The user id.
+     * @return bool True for a live account.
+     */
+    public static function user_is_live(int $userid): bool {
+        global $DB;
+
+        return $DB->record_exists('user', ['id' => $userid, 'deleted' => 0]);
+    }
+
+    /**
      * The backfill task already queued or running, if there is one.
      *
      * @return apply_default_state|null The task, or null.
@@ -210,29 +223,45 @@ class default_backfill {
      * that date, and a default saved again since would move it. The capability is checked
      * first, so a user who lacks it gets the exception even when the default is listed.
      *
+     * The look for a task already queued and the queueing run under one core lock
+     * ({@see state_lock::backfill_queue()}): two administrators confirming at once would both
+     * find none, and core's deduplication compares the whole custom data, which carries each
+     * one's own user and cutoff. A lock held past its timeout is another confirmation queueing,
+     * and this one queues nothing.
+     *
      * @param int $userid The administrator asking for it, recorded as the one who changed each course.
      * @param int $cutoff The cutoff the confirmation showed.
      * @return apply_default_state|null The queued task, with its id set; null, with nothing queued, when
-     *     the default is listed, a backfill task is already queued or running, the cutoff is no longer the
-     *     current one, or the adhoc task manager declined to queue the task.
+     *     the default is listed, a backfill task is already queued or running or another confirmation is
+     *     queueing one, the cutoff is no longer the current one, or the adhoc task manager declined to queue
+     *     the task.
      * @throws \required_capability_exception When the user may not configure the site.
      */
     public static function queue(int $userid, int $cutoff): ?apply_default_state {
         require_capability('moodle/site:config', \core\context\system::instance(), $userid);
 
-        $state = self::state_to_apply();
-        if ($state === null || self::queued_task() || !self::is_current_cutoff($cutoff)) {
+        try {
+            $lock = state_lock::backfill_queue();
+        } catch (state_busy_exception) {
             return null;
         }
+        try {
+            $state = self::state_to_apply();
+            if ($state === null || self::queued_task() || !self::is_current_cutoff($cutoff)) {
+                return null;
+            }
 
-        $task = apply_default_state::create($state, $cutoff, $userid);
-        $taskid = \core\task\manager::queue_adhoc_task($task, true);
-        if (!$taskid) {
-            return null;
+            $task = apply_default_state::create($state, $cutoff, $userid);
+            $taskid = \core\task\manager::queue_adhoc_task($task, true);
+            if (!$taskid) {
+                return null;
+            }
+            $task->set_id($taskid);
+            $task->initialise_stored_progress();
+            return $task;
+        } finally {
+            $lock->release();
         }
-        $task->set_id($taskid);
-        $task->initialise_stored_progress();
-        return $task;
     }
 
     /**
@@ -249,10 +278,10 @@ class default_backfill {
      * @param int $cutoff Only courses created strictly before this time qualify.
      * @param int $userid The user recorded as having changed each course.
      * @param \core\progress\base|null $progress Progress to report to, one step per chunk.
-     * @param int $chunksize Courses per transaction.
+     * @param int $chunksize Courses per transaction, at least one.
      * @return array Counts keyed 'applied' (rows written), 'skipped' (a state appeared meanwhile) and
      *     'failed' (written by nobody).
-     * @throws \coding_exception When the state is not a default other than listed.
+     * @throws \coding_exception When the state is not a default other than listed, or the chunk size is below one.
      */
     public static function run(
         int $state,
@@ -265,6 +294,9 @@ class default_backfill {
 
         if ($state === discoverability::STATE_DEFAULT || !in_array($state, discoverability::default_states(), true)) {
             throw new \coding_exception("The state '{$state}' is not a default the backfill may apply.");
+        }
+        if ($chunksize < 1) {
+            throw new \coding_exception("The backfill reads at least one course at a time, not '{$chunksize}'.");
         }
 
         $counts = ['applied' => 0, 'skipped' => 0, 'failed' => 0];

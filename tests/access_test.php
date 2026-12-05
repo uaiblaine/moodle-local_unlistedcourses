@@ -552,6 +552,71 @@ final class access_test extends \advanced_testcase {
     }
 
     /**
+     * An application on a disabled enrol_apply instance keeps neither the course nor a teacher whose only row it is.
+     *
+     * The convenient fact is the row itself, which enrol_apply's queue still counts on a disabled
+     * instance; the one the rule is about is the method, which core's is_enrolled() no longer reads.
+     * The teacher holds the staff capability by a role in the course and nowhere above, so their
+     * own row decides whether they are still staff. The control is the same rows with the instance
+     * enabled, where both keep the course; the instance is written straight to the tables, so the
+     * test does not need enrol_apply.
+     *
+     * @return void
+     */
+    public function test_an_application_on_a_disabled_instance_keeps_neither_the_course_nor_a_teacher(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        // A cohort gate nobody passes, so that can_enrol() cannot be what keeps the course visible.
+        $this->add_self_enrol($course, (int) $generator->create_cohort()->id);
+        $this->set_unlisted((int) $course->id, true);
+        $context = \core\context\course::instance($course->id);
+
+        $now = time();
+        $applyid = $DB->insert_record('enrol', (object) [
+            'enrol' => 'apply',
+            'courseid' => $course->id,
+            'status' => ENROL_INSTANCE_ENABLED,
+            'sortorder' => 99,
+            'timecreated' => $now,
+            'timemodified' => $now,
+        ]);
+        $applicant = $generator->create_user();
+        $teacher = $generator->create_user();
+        foreach ([$applicant, $teacher] as $user) {
+            $DB->insert_record('user_enrolments', (object) [
+                'enrolid' => $applyid,
+                'userid' => $user->id,
+                'status' => ENROL_USER_SUSPENDED,
+                'timestart' => 0,
+                'timeend' => 0,
+                'modifierid' => 0,
+                'timecreated' => $now,
+                'timemodified' => $now,
+            ]);
+        }
+        role_assign((int) $DB->get_field('role', 'id', ['shortname' => 'editingteacher']), $teacher->id, $context->id);
+
+        foreach ([ENROL_INSTANCE_ENABLED => true, ENROL_INSTANCE_DISABLED => false] as $status => $kept) {
+            $DB->set_field('enrol', 'status', $status, ['id' => $applyid]);
+            $label = $kept ? 'Control, enabled instance' : 'Disabled instance';
+            foreach (['applicant' => $applicant, 'teacher' => $teacher] as $who => $user) {
+                $this->setUser($user);
+                access::reset_caches();
+                if ($who === 'teacher') {
+                    $this->assertTrue(
+                        has_capability('moodle/course:viewhiddencourses', $context),
+                        "{$label}: precondition, the role the row came with still answers the capability."
+                    );
+                }
+                $this->assertSame($kept, access::is_course_discoverable((int) $course->id), "{$label}: {$who}.");
+            }
+        }
+    }
+
+    /**
      * Add an instance of any enrol plugin to a course, enabling the plugin site-wide first.
      *
      * A fresh test site enables manual, guest, self and cohort only, and enrol_get_instances()
@@ -1030,11 +1095,11 @@ final class access_test extends \advanced_testcase {
             'application whose end date has passed' => [$off, $now - 90, $now - 10, 'apply', $enabled, $x, $now - 90, $now - 10],
             'application ending right now' => [$off, 0, $now, 'apply', $enabled, $x, 0, $now],
             'application, end before start' => [$off, $now + 50, $now + 10, 'apply', $enabled, $p, $now + 50, $now + 10],
-            'application on a disabled instance' => [$off, 0, 0, 'apply', $disabled, $p, 0, 0],
+            'application on a disabled instance' => [$off, 0, 0, 'apply', $disabled, $n, 0, 0],
             'lapsed application on a disabled instance' => [$off, 0, $now - 10, 'apply', $disabled, $n, 0, 0],
             'waiting list' => [$wait, 0, 0, 'apply', $enabled, $w, 0, 0],
             'waiting list with an end date ahead' => [$wait, $now - 90, $now + 10, 'apply', $enabled, $w, $now - 90, $now + 10],
-            'waiting list on a disabled instance' => [$wait, 0, 0, 'apply', $disabled, $w, 0, 0],
+            'waiting list on a disabled instance' => [$wait, 0, 0, 'apply', $disabled, $n, 0, 0],
             'waiting list whose end date has passed' => [$wait, 0, $now - 10, 'apply', $enabled, $x, 0, $now - 10],
             'waiting list ending right now' => [$wait, 0, $now, 'apply', $enabled, $x, 0, $now],
             'lapsed waiting list on a disabled instance' => [$wait, 0, $now - 10, 'apply', $disabled, $n, 0, 0],
