@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+Version `2026100517`: courses a learner waits for in a program (`enrol_muprog`). No database changes.
+
+### Added
+
+- On a site with `tool_muprog` and `enrol_muprog`, a course a learner is allocated to in a live
+  program and that is still locked for them (waiting for the previous step, or for the program to
+  start) stays discoverable to them while unlisted, and is let through by an unlisted category.
+  It stops being so when their allocation is archived or ends, the program is archived or is a
+  draft, the course leaves the program, or `enrol_muprog` is disabled. Another enrolment of theirs
+  in the course that is active, starts later or awaits a decision wins over the program.
+- `access::get_program_courses()`: the current user's program courses, whether each is locked, and
+  per program whether it is locked and when it opens; at most two statements per request.
+- `program.php?courseid=N` and `access::program_page_url()`: sends a logged-in user to the course
+  page, to their one program, or to a list of their programs for that course. It never reads the
+  course.
+
 Version `2026100516`: the fixes of the 2026-12-04 external audit and of its re-audit of 2026-12-05.
 No database changes.
 

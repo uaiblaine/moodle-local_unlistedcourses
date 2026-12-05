@@ -43,6 +43,26 @@ require_once(__DIR__ . '/../../../../lib/behat/behat_base.php');
  */
 class behat_local_unlistedcourses extends behat_base {
     /**
+     * The pages of this plugin that "I am on the X Y page" can name.
+     *
+     * "local_unlistedcourses > Program" takes a course shortname and is program.php for that course.
+     *
+     * @param string $type The page type.
+     * @param string $identifier The course shortname.
+     * @return moodle_url The address.
+     * @throws Exception For a page type this plugin does not have.
+     */
+    protected function resolve_page_instance_url(string $type, string $identifier): moodle_url {
+        global $DB;
+
+        if (strtolower($type) !== 'program') {
+            throw new Exception('Unrecognised local_unlistedcourses page type "' . $type . '".');
+        }
+        $courseid = (int) $DB->get_field('course', 'id', ['shortname' => $identifier], MUST_EXIST);
+        return \local_unlistedcourses\access::program_page_url($courseid);
+    }
+
+    /**
      * Set the discoverability state of a category identified by its idnumber.
      *
      * @Given /^the category "(?P<idnumber>(?:[^"]|\\")*)" is "(?P<state>listed|unlisted|public)" for discoverability$/

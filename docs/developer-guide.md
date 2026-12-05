@@ -463,6 +463,8 @@ the table from the context it is handed.
 | `filter_courses(array $courses): array` | The listing filter. Accepts anything with `->id` (records, `core_course_list_element`), preserves keys. Applies the course rule **and the category term** (section 3.3). Reads `->category` off the item when present, one query for the rest, so an item's `->category` must come from a record read in the current request: one kept across a move answers for the old category. `filter_courses_public()` reads nothing off the item, for that reason. |
 | `filter_courses_public(array $courses): array` | The **only** filter an anonymous page may use: keeps a course when `discoverability::are_public()` says so, reads no `$USER`, and ignores any `->category` or `->visible` the item carries (those are what a stale or hand-built list element gets wrong). Fails closed on an id it got no answer for. |
 | `prime_relationships(array $enrolled, array $pending = [], array $scheduled = []): void` | Vouches, for this request and this viewer, that `$USER` holds a relationship with these courses (section 2.3.2). |
+| `get_program_courses(?array $courseids = null): array` | The courses `$USER` waits for, or has opened, in a live program of theirs (`enrol_muprog`), and which are locked (section 2.3.3). |
+| `program_page_url(int $courseid): \core\url` | The plugin's page that sends `$USER` to their program for a course (section 2.3.3). |
 | `reset_caches(): void` | Forgets every memo of the plugin (section 2.1). |
 
 #### 2.3.1 Who may discover an unlisted course
@@ -490,6 +492,11 @@ An unlisted course is discoverable by `$USER` when **any** of these holds (`elig
    - a relationship from the **allow-list** `enrolled`, `scheduled`, `pending`, `waitlisted`
      (section 2.5). `suspended` and `expired` keep nothing by themselves; a relationship type added
      later stays out until it is put on the list on purpose;
+   - locked in a live program of theirs: when the strongest state is `suspended` and the viewer
+     holds a row on an `enrol_muprog` instance of the course, and only then, `get_program_courses()`
+     is asked and its per-course `locked` keeps the course (section 2.3.3). A locked program row is
+     always such a row and always suspended, so nobody else, a learner suspended by another method
+     included, pays the program's statements;
    - an active enrolment, as `is_enrolled($context, $USER, '', true)` reads it. Every row it counts
      is one the allow-list already keeps as `enrolled`, so it is asked only when core's own memo
      (`$USER->enrol['enrolled']`) holds the course, the one answer it can add.
@@ -540,6 +547,56 @@ the category term. Rules:
 
 `tests/access_test.php` holds that a primed course answers without the enrolment statements, and
 `tests/access_probe_test.php` that a listing costs the same for 2 unlisted courses and for 200.
+
+#### 2.3.3 Programs (`enrol_muprog`)
+
+Allocating a user to a program of `tool_muprog` gives them, at once, a **suspended** row on the
+program's `enrol_muprog` instance of every course in it (`enrol.customint1` names the program); the
+program's own sync activates a row once the allocation has started and the previous item is
+complete, and suspends it again when the allocation is archived or ends; archiving the program
+disables its instances. A suspended row alone cannot tell "waiting to open" from "ended": only the
+allocation can, so `get_program_courses()` reads it. Neither plugin is a dependency, and none of
+their classes is named: their tables are read as their own sync reads them.
+
+A program counts for a course when **all** of these hold: the viewer holds a row (any status) on an
+enabled `enrol_muprog` instance of the course; the viewer's own allocation to that program is not
+archived and its end date is unset or ahead; the program is neither archived nor a draft; the
+program still holds the course as an item.
+
+```text
+courseid => [
+    'locked'   => bool,
+    'programs' => list of ['programid' => int, 'name' => string (stored full name, unformatted),
+                           'locked' => bool, 'opensat' => int],
+]
+```
+
+- Per program, `locked` is the row not being active; `opensat` is the allocation's start date when
+  the entry is locked and that date is ahead, else 0 (waiting for the previous step, or not locked).
+- Per course, `locked` is true when the strongest relationship over **all** the viewer's rows in the
+  course is `suspended` **and** an entry is locked: an enrolment that is active, starts later or
+  awaits a decision, by any method, wins. Read `locked`; never re-derive it.
+- Programs are ordered by `opensat` (0 first), then name, then id. `$courseids = null` answers every
+  program course; a course with no entry is absent from the answer.
+- `[]` for a visitor or the guest account (no statement), and while `enrol_muprog` is disabled or
+  `tool_muprog`'s tables are absent (`enrol_muprog` installs and enables itself without them), or
+  its program table has no `draft` column (a `tool_muprog` older than that column).
+- At most two statements per viewer per request, both driven by the user id, with no list of
+  courses: the program rows, then, only when there is one, every row the viewer holds. Memoised per
+  viewer for the whole set and dropped by `reset_caches()`. Never cached across requests: an
+  allocation that ends changes no `user_enrolments` row.
+- Not an entry: a self-allocation the viewer could still make, and a request awaiting approval.
+
+`program_page_url($courseid)` is `/local/unlistedcourses/program.php?courseid=N`, a read-only page
+for a logged-in user (the guest account is sent home, a visitor to the login page). It decides from
+the viewer's own entries for the course, locked or not: none goes to `/course/view.php?id=N` without
+reading the course, so a missing, an unlisted and an unrelated course answer alike; one goes to
+`/admin/tool/muprog/my/program.php?id=P`; several are listed, each linking to its program page with
+its state line ("Opens on DATE", "Opens after the previous step", "Available"), the course itself
+neither read nor named. `tests/access_program_test.php` and `tests/local/program_page_test.php` hold
+the rule and the page against `tool_muprog`'s own generator and sync, and skip where it is absent;
+`mutations/muprog.conf` holds every term. `tests/behat/programs.feature` opens the page in a request;
+its two scenarios that need `tool_muprog` skip where it is absent.
 
 ### 2.4 Anonymous predicates
 
@@ -757,6 +814,7 @@ Two rules follow:
 | `access::get_enrolment_state()` | `$USER` | viewer:course | 1 per course |
 | `access::get_next_action()` | `$USER` | viewer:course | statements per instance |
 | `access::get_next_actions()` | `$USER` | - | at most 4 per call, up to 20,000 ids (one more set of statements per chunk beyond it); 0 for a visitor |
+| `access::get_program_courses()` | `$USER` | viewer | at most 2 per request whatever is asked (1 when the viewer holds no program row); 0 for a visitor, the guest account, or a site without programs |
 
 ---
 
@@ -1076,6 +1134,7 @@ A change of meaning is a change to the consumers too:
 | The meaning of `is_category_discoverable()` or `filter_categories()` | theme_dimensions listings, the category ghost and the showcase |
 | The composition of `is_public()` / `are_public()` on either class, or `state_sql()` | theme_dimensions anonymous landing page, image route, public category page |
 | `set_state()` signature or gate | every Behat step and PHPUnit fixture that writes a state (here and in theme_dimensions) |
+| The shape or the `locked` rule of `get_program_courses()`, or `program_page_url()` | theme_dimensions and block_compass, once they read `locked` to badge a course and link it to the program page |
 
 ---
 

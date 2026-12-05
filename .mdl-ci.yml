@@ -15,3 +15,26 @@ extra-plugins:
     path: enrol/conditional
     branches: [MOODLE_503_STABLE]
     ref: 593b83cca6d132e20c9547ea6f3c44a162b3d004
+#
+# tool_muprog holds the program rule of access::get_program_courses(): tests/access_program_test.php
+# and tests/local/program_page_test.php drive it through tool_muprog's generator and sync, and skip
+# wherever it is absent (GitHub's CI, which never installs it). Its own dependencies (tool_mulib,
+# enrol_muprog, tool_mucatalog, tool_mureport) arrive through its $plugin->dependencies. `ref` is the
+# commit the tests were written against.
+  - repo: moodle-tool_muprog
+    path: admin/tool/muprog
+    branches: [MOODLE_503_STABLE]
+    ref: b624e05d6948c804b4632e2bd3485a843e028471
+#
+# enrol_apply, enrol_autoenrol and enrol_coursecompleted hold the routes and refusal reasons of their
+# own methods: the tests and mutation gates marked "needs" them skip wherever they are absent. The
+# coursecompleted and autoenrol checkouts are on their own default branches.
+  - repo: moodle-enrol_apply
+    path: enrol/apply
+    branches: [MOODLE_503_STABLE]
+  - repo: moodle-enrol_autoenrol
+    path: enrol/autoenrol
+    branches: [MOODLE_503_STABLE]
+  - repo: moodle-enrol_coursecompleted
+    path: enrol/coursecompleted
+    branches: [MOODLE_503_STABLE]
