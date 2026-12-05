@@ -790,12 +790,37 @@ class category_discoverability {
      * @return void
      */
     private static function remember_unchanged(int $categoryid, int $state): void {
-        if (array_key_exists($categoryid, self::$states) && self::$states[$categoryid] !== $state) {
+        if (self::remembers_otherwise($categoryid, $state)) {
             self::reset_caches();
             category_access::reset_caches();
             access::reset_caches();
         }
         self::$states[$categoryid] = $state;
+    }
+
+    /**
+     * Whether any of this request's three records of category states holds another one for this category.
+     *
+     * The lists of unlisted and public ids are read without the state of each category, and the
+     * course and category answers composed from them never remember it: a request can hold a list
+     * and no state for the same category, so each record is asked on its own.
+     *
+     * @param int $categoryid The category id.
+     * @param int $state The state just read.
+     * @return bool True when an answer of this request was composed from another state.
+     */
+    private static function remembers_otherwise(int $categoryid, int $state): bool {
+        if (array_key_exists($categoryid, self::$states) && self::$states[$categoryid] !== $state) {
+            return true;
+        }
+        if (
+            self::$unlistedids !== null
+            && in_array($categoryid, self::$unlistedids, true) !== ($state === self::STATE_UNLISTED)
+        ) {
+            return true;
+        }
+        return self::$publicids !== null
+            && in_array($categoryid, self::$publicids, true) !== ($state === self::STATE_PUBLIC);
     }
 
     /**
