@@ -58,6 +58,46 @@ With the Dimensions theme, a learner who may not discover the unlisted course an
 address gets the same "not available" page as a course that does not exist; without the theme,
 the course's own rules apply.
 
+## Supported enrolment methods
+
+An enrolment of any method, core or third-party, keeps an unlisted course discoverable to the
+person enrolled: the rule reads `{user_enrolments}`, not the method (an active enrolment, or one
+that starts later; the exact rule is under [The API](#the-api)). The methods below give more:
+the plugin asks each one whether the viewer could join the course right now, or will be enrolled
+in it later, so that an unlisted course stays discoverable to someone who is not enrolled yet. A
+method that is not listed gives nothing beyond its enrolments.
+
+### Moodle core
+
+| Method | Keeps an unlisted course discoverable to |
+|---|---|
+| Self enrolment (`enrol_self`) | Whoever its enrolment page would let in now: `can_self_enrol()`, with its enrolment window, places limit, cohort and capability. |
+| Guest access (`enrol_guest`) | Every logged-in user, while an instance is enabled, with or without a password. |
+| Enrolment on payment (`enrol_fee`) | Whoever may pay now: the enrolment window is open, the instance has a price, and they have no enrolment on it. |
+| PayPal (`enrol_paypal`) | The same as enrolment on payment. |
+| Manual enrolments, cohort sync, course meta link, category enrolments, external database, flat file, LDAP, IMS Enterprise, Publish as LTI tool | The people they enrolled, through their enrolments only. |
+
+### Third-party
+
+Each method links to its GitHub repository rather than to the Moodle plugins directory: the
+repository carries the latest release, and not every author publishes each update to the
+directory. Where a fork maintained alongside this plugin is linked, the *upstream* column says
+what works with the original author's current release and the *fork* column what works only with
+the fork. Both were checked on Moodle 5.3 by running this plugin's tests against each of them
+(`enrol_apply` 4.1-a and `enrol_conditional` 1.1.2 upstream).
+
+| Method | Keeps an unlisted course discoverable to | With the upstream release | Only with the fork |
+|---|---|---|---|
+| Course enrol confirmation (`enrol_apply`): [upstream](https://github.com/emeneo/moodle-enrol_apply), [fork](https://github.com/uaiblaine/moodle-enrol_apply) | Whoever may apply now, and an applicant whose application awaits a decision or is on the waiting list. | Applying: the instance takes new applications and the applicant limit is not reached, counting every application. An application awaiting a decision or on the waiting list keeps the course only while the end date the upstream release stamps on it when it is made (the moment of the application plus the enrolment duration) is ahead, so on an instance without an enrolment duration the course disappears for the applicant as soon as they apply. | The cohort restriction and the enrolment window, so the course is not named to somebody the method refuses; the applicant limit counted as the method counts it (`is_full()`, ended rows left out); an application that keeps the course until it is decided, because the fork starts the enrolment duration on approval. |
+| Conditional self enrolment (`enrol_conditional`, with its engine `local_enrolconditions`): [upstream](https://github.com/moodle-by-kelsoncm/moodle-enrol_conditional), [fork](https://github.com/uaiblaine/moodle-enrol_conditional) | Whoever its enrolment page would let in now: the enrolment window, new enrolments allowed, the places limit, `enrol/conditional:enrolself`, and a condition tree the method evaluates and finds met (a tree it cannot judge refuses). | Everything in the previous column. | Nothing of the behaviour. The plugin's test that holds its copy of the method's rule to the method's source reads the fork's spelling of that rule, so it fails against the upstream release; the plugin is tested against the fork. |
+| Auto enrol (`enrol_autoenrol`): [upstream](https://github.com/bobopinna/moodle-enrol_autoenrol) | Whoever the method would enrol: its own `enrol_allowed()`. | Everything. | Nothing: the upstream release is enough. |
+| Course completed enrolment (`enrol_coursecompleted`): [upstream](https://github.com/ewallah/moodle-enrol_coursecompleted) | A learner actively enrolled in the course the instance names, who will be enrolled here once they complete it, while the instance's enrolment window is open and they hold no enrolment on it. | Everything. | No fork. |
+
+A method that is not installed, or an `enrol_apply`, `enrol_autoenrol` or `enrol_conditional`
+build without the method the plugin calls (`allow_apply()`, `enrol_allowed()`,
+`evaluate_conditions()`), offers nothing beyond its enrolments: an unlisted course is then not named
+to somebody who could only have joined through that method.
+
 ## The API
 
 `\local_unlistedcourses\discoverability`:
