@@ -14,10 +14,13 @@ Version `2026100517`: courses a learner waits for in a program (`enrol_muprog`).
   program and that is still locked for them (waiting for the previous step, or for the program to
   start) stays discoverable to them while unlisted, and is let through by an unlisted category.
   It stops being so when their allocation is archived or ends, the program is archived or is a
-  draft, the course leaves the program, or `enrol_muprog` is disabled. Another enrolment of theirs
+  draft, the course leaves the program, their program enrolment in the course carries a passed end
+  date (`tool_muprog` sets none and its sync never rewrites one), or `enrol_muprog` is disabled.
+  Another enrolment of theirs
   in the course that is active, starts later or awaits a decision wins over the program.
 - `access::get_program_courses()`: the current user's program courses, whether each is locked, and
-  per program whether it is locked and when it opens; at most two statements per request.
+  per program whether it is locked and when it opens; at most two statements per request. A
+  program's `name` is the stored full name: whoever prints it formats and escapes it.
 - `program.php?courseid=N` and `access::program_page_url()`: sends a logged-in user to the course
   page, to their one program, or to a list of their programs for that course. It never reads the
   course.

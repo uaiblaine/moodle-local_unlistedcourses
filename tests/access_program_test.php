@@ -17,6 +17,7 @@
 namespace local_unlistedcourses;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Course discoverability - Tests for the courses a viewer waits for in a program (enrol_muprog)
@@ -520,15 +521,30 @@ final class access_program_test extends \advanced_testcase {
     }
 
     /**
-     * Without tool_muprog's tables, enrol_muprog enabled answers nothing and throws nothing.
+     * Every tool_muprog table the rule's statement reads.
+     *
+     * @return array One case per table.
+     */
+    public static function program_table_provider(): array {
+        return [
+            'allocation' => ['tool_muprog_allocation'],
+            'program' => ['tool_muprog_program'],
+            'item' => ['tool_muprog_item'],
+        ];
+    }
+
+    /**
+     * Without any one of tool_muprog's tables, enrol_muprog enabled answers nothing and throws nothing.
      *
      * Enrol_muprog installs and enables itself without tool_muprog. On a site that has both, the
-     * allocation table is renamed for the length of the assertion and restored in a finally block;
-     * on a site without tool_muprog the whole class skips.
+     * table is renamed for the length of the assertion and restored in a finally block; on a site
+     * without tool_muprog the whole class skips.
      *
+     * @param string $table The table taken away.
      * @return void
      */
-    public function test_nothing_is_answered_without_the_program_tables(): void {
+    #[DataProvider('program_table_provider')]
+    public function test_nothing_is_answered_without_the_program_tables(string $table): void {
         global $DB;
 
         $first = $this->course();
@@ -541,14 +557,14 @@ final class access_program_test extends \advanced_testcase {
         $this->assertTrue(access::get_program_courses()[(int) $second->id]['locked'], 'Control: with the tables, locked.');
 
         $dbman = $DB->get_manager();
-        $dbman->rename_table(new \xmldb_table('tool_muprog_allocation'), 'tool_muprog_allocation_x');
+        $dbman->rename_table(new \xmldb_table($table), $table . '_x');
         try {
             $this->assertTrue(enrol_is_enabled('muprog'), 'Precondition: enrol_muprog is still enabled.');
             $this->become($this->learner);
             $this->assertSame([], access::get_program_courses());
             $this->assertFalse(access::is_course_discoverable((int) $second->id));
         } finally {
-            $dbman->rename_table(new \xmldb_table('tool_muprog_allocation_x'), 'tool_muprog_allocation');
+            $dbman->rename_table(new \xmldb_table($table . '_x'), $table);
         }
     }
 
@@ -619,10 +635,11 @@ final class access_program_test extends \advanced_testcase {
     /**
      * A course whose only program entry is not locked is not locked, whatever another row of the viewer's says.
      *
-     * Tool_muprog writes its rows with no end date. Core's enrolment API is given one in the past
-     * for the learner's active row in the first course, and the learner a suspended manual row
-     * there: their state is suspended, and the program entry is not locked. The second course, with
-     * the same state and a locked entry, is the control.
+     * Tool_muprog writes its rows with no dates. Core's enrolment API is given an end that is still
+     * ahead but before the start for the learner's active row in the first course, a row core reads
+     * as no enrolment, and the learner a suspended manual row there: their state is suspended, and
+     * the program entry is not locked. The second course, with the same state and a locked entry,
+     * is the control.
      *
      * @return void
      */
@@ -636,8 +653,8 @@ final class access_program_test extends \advanced_testcase {
             $this->instance($program, $first),
             $this->learner->id,
             null,
-            null,
-            time() - HOURSECS
+            time() + 2 * DAYSECS,
+            time() + DAYSECS
         );
         $this->getDataGenerator()->enrol_user($this->learner->id, $first->id, null, 'manual', 0, 0, ENROL_USER_SUSPENDED);
 
@@ -649,6 +666,53 @@ final class access_program_test extends \advanced_testcase {
         );
         $this->assertSame(access::RELATIONSHIP_SUSPENDED, access::get_enrolment_state((int) $second->id)['type']);
         $this->assertTrue(access::get_program_courses()[(int) $second->id]['locked'], 'Control: a locked entry, the same state.');
+    }
+
+    /**
+     * A row whose own end has passed is no entry: the program cannot open the course through it.
+     *
+     * Tool_muprog writes its rows with no end date, keeps an allocation's end on the allocation, and
+     * its sync neither reads nor rewrites a row's dates, so a date set through core's enrolment API
+     * stays. The learner also holds a suspended manual row, so their state is suspended and only the
+     * entry could call the course locked. The controls are the same row with no end and with an end
+     * still ahead.
+     *
+     * @return void
+     */
+    public function test_a_row_whose_own_end_has_passed_keeps_nothing(): void {
+        global $DB;
+
+        $first = $this->course();
+        $second = $this->course();
+        $this->unlist($second);
+        $program = $this->program('Onboarding', [$first, $second]);
+        $this->allocate($program, $this->learner);
+        $this->getDataGenerator()->enrol_user($this->learner->id, $second->id, null, 'manual', 0, 0, ENROL_USER_SUSPENDED);
+        $plugin = enrol_get_plugin('muprog');
+        $instance = $this->instance($program, $second);
+
+        $this->become($this->learner);
+        $this->assertTrue(access::get_program_courses()[(int) $second->id]['locked'], 'Control: no end, locked.');
+
+        $plugin->update_user_enrol($instance, $this->learner->id, null, null, time() + DAYSECS);
+        $this->become($this->learner);
+        $this->assertTrue(access::get_program_courses()[(int) $second->id]['locked'], 'Control: an end still ahead, locked.');
+        $this->assertTrue(access::is_course_discoverable((int) $second->id));
+
+        $past = time() - HOURSECS;
+        $plugin->update_user_enrol($instance, $this->learner->id, null, null, $past);
+        \tool_muprog\local\allocation::fix_user_enrolments((int) $program->id, (int) $this->learner->id);
+        $this->assertSame(
+            $past,
+            (int) $DB->get_field('user_enrolments', 'timeend', ['enrolid' => $instance->id, 'userid' => $this->learner->id]),
+            'Precondition: the program\'s sync leaves the date.'
+        );
+
+        $this->become($this->learner);
+        $this->assertSame(access::RELATIONSHIP_SUSPENDED, access::get_enrolment_state((int) $second->id)['type']);
+        $this->assertArrayNotHasKey((int) $second->id, access::get_program_courses());
+        $this->assertFalse(access::is_course_discoverable((int) $second->id));
+        $this->assertArrayHasKey((int) $first->id, access::get_program_courses(), 'The other step keeps its entry.');
     }
 
     /**
