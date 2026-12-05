@@ -6,7 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
-Version `2026042015`: the fixes of the 2026-12-04 external audit. No database changes.
+Version `2026042016`: the fixes of the 2026-12-04 external audit and of its re-audit of 2026-12-05.
+No database changes.
 
 ### Security
 
@@ -30,6 +31,11 @@ Version `2026042015`: the fixes of the 2026-12-04 external audit. No database ch
 - A call that changes no state, reading a state another request wrote, resets this request's
   answers composed from the old one. The listing probe ignores empty entries of the enabled
   enrolment methods setting and compares plugin names strictly.
+- That reset now also follows a category that this request only knew from the list of unlisted or
+  public categories: a listing that had read the list before another request listed or unlisted
+  the category kept answering from the old list after a call that changed nothing.
+- The backfill task records the rows as written by nobody when the administrator it names is no
+  user at all, not only when they were deleted.
 
 ### Changed
 
