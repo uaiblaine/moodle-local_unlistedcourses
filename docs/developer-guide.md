@@ -561,7 +561,9 @@ their classes is named: their tables are read as their own sync reads them.
 A program counts for a course when **all** of these hold: the viewer holds a row (any status) on an
 enabled `enrol_muprog` instance of the course; the viewer's own allocation to that program is not
 archived and its end date is unset or ahead; the program is neither archived nor a draft; the
-program still holds the course as an item.
+program still holds the course as an item; and the row's own end date is unset or ahead.
+`tool_muprog` writes no dates on its rows and its sync never rewrites one, so a past end put there
+by other code stays, core grants nothing through that row, and it is no entry.
 
 ```text
 courseid => [
@@ -571,6 +573,11 @@ courseid => [
 ]
 ```
 
+**`name` is raw**: what a manager typed, neither formatted nor escaped. A consumer passes it
+through `format_string()` with the program's context (`tool_muprog_program.contextid`, system when
+that context is gone) and escapes it for its sink, as `output\program_list` does (plain spelling,
+`['escape' => false]`, into a double-stash in `program_list.mustache`). Never print it as given.
+
 - Per program, `locked` is the row not being active; `opensat` is the allocation's start date when
   the entry is locked and that date is ahead, else 0 (waiting for the previous step, or not locked).
 - Per course, `locked` is true when the strongest relationship over **all** the viewer's rows in the
@@ -578,9 +585,10 @@ courseid => [
   awaits a decision, by any method, wins. Read `locked`; never re-derive it.
 - Programs are ordered by `opensat` (0 first), then name, then id. `$courseids = null` answers every
   program course; a course with no entry is absent from the answer.
-- `[]` for a visitor or the guest account (no statement), and while `enrol_muprog` is disabled or
-  `tool_muprog`'s tables are absent (`enrol_muprog` installs and enables itself without them), or
-  its program table has no `draft` column (a `tool_muprog` older than that column).
+- `[]` for a visitor or the guest account (no statement), and while `enrol_muprog` is disabled, any
+  of the `tool_muprog` tables the rule reads (`allocation`, `program`, `item`) is absent
+  (`enrol_muprog` installs and enables itself without them), or the program table has no `draft`
+  column (a `tool_muprog` older than that column).
 - At most two statements per viewer per request, both driven by the user id, with no list of
   courses: the program rows, then, only when there is one, every row the viewer holds. Memoised per
   viewer for the whole set and dropped by `reset_caches()`. Never cached across requests: an
