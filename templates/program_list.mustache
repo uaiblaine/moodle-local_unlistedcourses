@@ -1,0 +1,57 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_unlistedcourses/program_list
+
+    The programs of the current user that hold one course, on program.php.
+
+    Rendered from local_unlistedcourses\output\program_list. The course is not named. Every value
+    arrives in its plain spelling, escaped here by the double stash it lands in.
+
+    Context variables required for this template - named in prose, because a Mustache
+    comment ends at its first closing pair and a tag written here would truncate it:
+
+    * programs - list, each with name (the program's formatted name), url (its page in
+      tool_muprog) and state (its state line).
+
+    Example context (json):
+    {
+        "programs": [
+            {
+                "name": "Onboarding",
+                "url": "https://example.com/admin/tool/muprog/my/program.php?id=4",
+                "state": "Opens after the previous step"
+            },
+            {
+                "name": "Safety & compliance",
+                "url": "https://example.com/admin/tool/muprog/my/program.php?id=7",
+                "state": "Available"
+            }
+        ]
+    }
+}}
+<div class="local-unlistedcourses-programs">
+    <p>{{#str}}programs_intro, local_unlistedcourses{{/str}}</p>
+    <ul class="list-group">
+        {{#programs}}
+        <li class="list-group-item">
+            <a href="{{url}}">{{name}}</a>
+            <div class="text-muted small">{{state}}</div>
+        </li>
+        {{/programs}}
+    </ul>
+</div>
