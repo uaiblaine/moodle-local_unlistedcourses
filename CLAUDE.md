@@ -344,10 +344,10 @@ before `mdl upgrade` (`php admin/cli/cfg.php --component=local_unlistedcourses -
   fourteen guards, and each must redden a test; the relist check, its prediction, preview, form and
   site-wide lock have their own spec, `mutations/category_relist.conf` (twenty-five), swept with
   `--fast` on both database families. The apply, autoenrol and coursecompleted gates
-  need a stack that mounts those plugins: m503 and m503b mount all three. `mdl ci`, and so
-  `mdl mutate --fast`, installs none of them, skips their tests and reads those gates as held by
-  nothing. The conditional gates are held by the local gate too: `.mdl-ci.yml` (export-ignored,
-  never read by GitHub, whose CI skips those tests) names the `moodle-enrol_conditional` checkout
+  are held by `mdl ci` and `mdl mutate --fast` through `.mdl-ci.yml` (export-ignored, never read
+  by GitHub, whose CI skips those tests), which names their three checkouts as local-only extras
+  on the 5.3 legs. The conditional gates are held the same way: it names the
+  `moodle-enrol_conditional` checkout
   as a local-only extra on the 5.3 legs, its HEAD containing the commit the fingerprints were
   taken at (`593b83c`, in the fork's `main`); its engine local_enrolconditions arrives through its
   dependencies. So `mdl ci` and `--fast` run `access_conditional_test` on both database families,

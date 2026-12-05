@@ -25,3 +25,16 @@ extra-plugins:
     path: admin/tool/muprog
     branches: [MOODLE_503_STABLE]
     ref: b624e05d6948c804b4632e2bd3485a843e028471
+#
+# enrol_apply, enrol_autoenrol and enrol_coursecompleted hold the routes and refusal reasons of their
+# own methods: the tests and mutation gates marked "needs" them skip wherever they are absent. The
+# coursecompleted and autoenrol checkouts are on their own default branches.
+  - repo: moodle-enrol_apply
+    path: enrol/apply
+    branches: [MOODLE_503_STABLE]
+  - repo: moodle-enrol_autoenrol
+    path: enrol/autoenrol
+    branches: [MOODLE_503_STABLE]
+  - repo: moodle-enrol_coursecompleted
+    path: enrol/coursecompleted
+    branches: [MOODLE_503_STABLE]
