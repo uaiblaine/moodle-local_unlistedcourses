@@ -356,7 +356,12 @@ Deletion clean-up (below) fires nothing: core's own deletion is the audited act.
   them, and no other caller, in this plugin or outside it, may. A row the move leaves inert and a row that was effective
   before the deletion are not touched. The record is per-request static state, from the callback to
   the event in the same request; an event without `contentmovedcategoryid` (`delete_full()`) drops
-  it unread. Three limits, read against core's `delete_move()` (`course/classes/category.php`):
+  it unread. The observer asks again under `state_lock::category_relist()`, the lock every
+  transition out of unlisted takes, before the row locks of the demotions, and only when something
+  was recorded: a relist of a category above that predicted on the path before the move (the
+  deleted category still holding a row back) has either written already, and the demotion reads
+  its write, or predicts after the move. Four limits, read against core's `delete_move()`
+  (`course/classes/category.php`):
   1. A row whose lock another writer still holds after the five-second wait
      (`state_busy_exception`) is skipped: it stays public, and nothing retries, as the holder may be
      a publisher deciding that very row. The skip is logged on every site as
@@ -370,6 +375,13 @@ Deletion clean-up (below) fires nothing: core's own deletion is the audited act.
   3. Core moves the subcategories (`change_parent_raw()`) before the courses. When `move_courses()`
      returns false, `delete_move()` returns false without firing the event: the subcategories stay
      under the new parent, the category survives, and nothing is settled.
+  4. The relist lock held past the five-second wait cannot abort core's deletion: what is public
+     now is demoted all the same, and each recorded row still held back is logged as
+     `public_state_kept_after_move` (and through `debugging()`), since the relist holding the lock
+     may make it public when it writes. Inside the delegated transaction of
+     `core_course_delete_categories` the locks are released before the commit, so a relist that
+     takes the lock then still reads the tree as it was before the move: the lock narrows that
+     window, it cannot close it.
 - **Other moves are not observed.** A move of a course or a category by a holder of
   `moodle/category:manage` outside a deletion (the management page's bulk move, a change of
   parent) follows its new path, and a public row that was inert can start to apply:
@@ -597,9 +609,10 @@ already holds rows (a listing, a card, a cache) calls it rather than re-deriving
 
 | Constant | Value | Rule, in the order the branches are tried |
 |---|---|---|
-| `RELATIONSHIP_PENDING` | `pending` | An `enrol_apply` row that is not active and whose end date is unset or ahead: an application awaiting a decision. Tried first, whatever the instance status and start date - that is `enrol_apply`'s own queue rule. |
+| `RELATIONSHIP_NONE` | `none` | A row on a disabled instance, whatever its plugin and status: core's `is_enrolled()` reads none either. Tried first. |
+| `RELATIONSHIP_PENDING` | `pending` | An `enrol_apply` row on an enabled instance that is not active and whose end date is unset or ahead: an application awaiting a decision, whatever its start date - that is `enrol_apply`'s own queue rule. That plugin writes an awaiting application with the suspended status, so an approved learner suspended with no end date or one ahead reads pending too, as in its queue. |
 | `RELATIONSHIP_WAITLISTED` | `waitlisted` | The same, on the waiting list (`status = 2`). |
-| `RELATIONSHIP_NONE` | `none` | A row on a disabled instance, or one whose end date precedes its start date. Also: no row at all. |
+| `RELATIONSHIP_NONE` | `none` | A row whose end date precedes its start date. Also: no row at all. |
 | `RELATIONSHIP_EXPIRED` | `expired` | Any row whose end date has passed, whatever its status - an ended enrolment, an approved application the expiry sweep suspended, a waiting-list row the queue no longer counts. |
 | `RELATIONSHIP_SUSPENDED` | `suspended` | A row that is not active and has not ended. |
 | `RELATIONSHIP_SCHEDULED` | `scheduled` | An active row whose start date is still ahead. Core does not call this user enrolled yet. |

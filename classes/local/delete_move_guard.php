@@ -126,16 +126,34 @@ final class delete_move_guard {
     /**
      * Take back to listed every recorded row the deletion of this category made effective.
      *
-     * Called after the category's own row is dropped and the plugin's request caches are reset, so the
-     * public predicates answer for the paths as they are now. Both answers are read before the
-     * first write: no write here changes another recorded answer (an ancestor's public row is no
-     * term of a descendant's), so the order of the writes does not matter.
+     * Called after the category's own row is dropped and the plugin's request caches are reset. The
+     * recorded rows are asked again under the site-wide relist lock
+     * ({@see state_lock::category_relist()}), and nothing reads them between that reset and the
+     * lock, so the public predicates answer for the paths as they are now and for every relist that
+     * finished first. Without that lock a relist of a category above could predict on the path
+     * before the move (another unlisted category still holding a row back), the deletion could
+     * settle while that category still read unlisted, and the relist's write would then make the
+     * row public with nobody asked to publish it. The shared lock is taken first and the row locks
+     * of the demotions after it, the order of {@see category_discoverability::set_state()}; a
+     * deletion that recorded nothing takes none, because the lock serialises every relist of the
+     * site.
+     *
+     * Both answers are read before the first write: no write here changes another recorded answer
+     * (an ancestor's public row is no term of a descendant's), so the order of the writes does not
+     * matter.
      *
      * A row whose lock another writer holds past the timeout is skipped: it stays public, and the
      * skip is logged on every site as {@see public_state_kept_after_move}, naming the row and the
      * deleted category, and reported through debugging() too where developer debugging is on.
      * Nothing guarantees that the lock holder is taking it out of the public state, and nothing
-     * retries: the holder may be a publisher deciding that very row.
+     * retries: the holder may be a publisher deciding that very row. A shared lock held past the
+     * timeout cannot abort core's deletion either: what is public now is demoted all the same, and
+     * each recorded row still held back is reported the same way, because the relist holding the
+     * lock may have predicted on the path before the move and make it public when it writes.
+     *
+     * Inside a delegated transaction (core_course_delete_categories opens one) the locks are
+     * released before the deletion commits, and a relist that takes the shared lock then still
+     * reads the tree as it was before the move: the lock narrows that window, it cannot close it.
      *
      * @param int $categoryid The deleted category.
      * @param bool $moved Whether core moved its contents; a deletion without a move settles nothing.
@@ -145,12 +163,45 @@ final class delete_move_guard {
     public static function settle(int $categoryid, bool $moved, int $userid): void {
         $recorded = self::$inert[$categoryid] ?? null;
         unset(self::$inert[$categoryid]);
-        if (!$moved || !$recorded) {
+        if (!$moved || !$recorded || (!$recorded['courses'] && !$recorded['categories'])) {
             return;
         }
 
-        $courses = self::activated(discoverability::are_public($recorded['courses']));
-        $categories = self::activated(category_discoverability::are_public($recorded['categories']));
+        try {
+            $sharedlock = state_lock::category_relist();
+        } catch (state_busy_exception) {
+            $sharedlock = null;
+        }
+        try {
+            self::settle_recorded($categoryid, $recorded, $userid, $sharedlock !== null);
+        } finally {
+            $sharedlock?->release();
+        }
+    }
+
+    /**
+     * Demote what is public now among the recorded rows, the caller holding the shared lock or reporting that it does not.
+     *
+     * @param int $categoryid The deleted category.
+     * @param array $recorded ['courses' => int[], 'categories' => int[]], as {@see record()} kept them.
+     * @param int $userid The user who deleted it.
+     * @param bool $locked Whether the caller holds the shared lock; without it, the rows still held back are reported.
+     * @return void
+     */
+    private static function settle_recorded(int $categoryid, array $recorded, int $userid, bool $locked): void {
+        $courseanswers = discoverability::are_public($recorded['courses']);
+        $categoryanswers = category_discoverability::are_public($recorded['categories']);
+        if (!$locked) {
+            foreach (self::inert($courseanswers) as $courseid) {
+                self::report_unsettled(public_state_kept_after_move::KIND_COURSE, $courseid, $categoryid, $userid);
+            }
+            foreach (self::inert($categoryanswers) as $id) {
+                self::report_unsettled(public_state_kept_after_move::KIND_CATEGORY, $id, $categoryid, $userid);
+            }
+        }
+
+        $courses = self::activated($courseanswers);
+        $categories = self::activated($categoryanswers);
         foreach ($courses as $courseid) {
             try {
                 discoverability::unpublish_after_move($courseid, $userid);
@@ -175,6 +226,24 @@ final class delete_move_guard {
                 self::report_kept(public_state_kept_after_move::KIND_CATEGORY, $id, $categoryid, $userid);
             }
         }
+    }
+
+    /**
+     * Report a recorded row still held back that a relist holding the shared lock may make public.
+     *
+     * @param string $kind {@see public_state_kept_after_move::KIND_COURSE} or KIND_CATEGORY.
+     * @param int $id The course or category that kept its public state.
+     * @param int $categoryid The deleted category.
+     * @param int $userid The user who deleted it.
+     * @return void
+     */
+    private static function report_unsettled(string $kind, int $id, int $categoryid, int $userid): void {
+        debugging(
+            "local_unlistedcourses: {$kind} {$id} may become public after category {$categoryid} was deleted with its "
+                . 'contents moved, because a relist held the site-wide lock; it kept its public state.',
+            DEBUG_NORMAL
+        );
+        self::report_kept($kind, $id, $categoryid, $userid);
     }
 
     /**

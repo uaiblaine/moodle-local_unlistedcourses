@@ -572,9 +572,10 @@ class access {
             );
         });
         /* The filter of enrol_get_instances($courseid, true): an enabled plugin whose code is present.
-           A course without instances comes back as one row of nulls, which it drops too: no plugin
-           name equals a null enrol, and enrol//lib.php does not exist, so the course keeps []. */
-        $enabled = explode(',', $CFG->enrol_plugins_enabled);
+           A course without instances comes back as one row of nulls, which it drops first, so the
+           course keeps []. The setting's empty entries (an empty value, a trailing comma) name no
+           plugin, and the comparison is strict, so nothing reaches the file test without a name. */
+        $enabled = array_filter(explode(',', (string) $CFG->enrol_plugins_enabled), fn(string $name): bool => $name !== '');
         foreach ($records as $record) {
             $courseid = (int) $record->ctxinstance;
             \core\context_helper::preload_from_record($record);
@@ -587,7 +588,11 @@ class access {
             \core\context_helper::preload_from_record($parent);
             unset($record->probekey);
             self::$instances[$courseid] = self::$instances[$courseid] ?? [];
-            if (!in_array($record->enrol, $enabled) || !file_exists("$CFG->dirroot/enrol/$record->enrol/lib.php")) {
+            if (
+                $record->enrol === null
+                || !in_array($record->enrol, $enabled, true)
+                || !file_exists("$CFG->dirroot/enrol/$record->enrol/lib.php")
+            ) {
                 continue;
             }
             self::$instances[$courseid][$record->id] = $record;
@@ -943,14 +948,21 @@ class access {
      * cannot drift apart. Pure: no database, no $USER. The branches, in the order they are
      * tried:
      *
-     * - pending and waitlisted: a row of an enrol_apply instance that is not active and whose end
-     *   date is unset or still ahead, an application awaiting a decision; waitlisted when the row
-     *   is on the waiting list (status 2). That is enrol_apply's own queue rule, the authority on
-     *   what awaits a decision: it reads neither the start date nor the instance status, so it is
-     *   tried before either. An approved enrolment re-suspended by the expiry sweep after its end
-     *   date is not awaiting anything, and falls through to expired.
      * - none: a row on a disabled instance (a staff setting, which tells the learner nothing),
-     *   and a row whose end date precedes its start date, which core skips as well.
+     *   whatever its plugin and status. Core's is_enrolled() reads no row of a disabled instance,
+     *   and an application on one is no tie either: a method switched off for a course, or for one
+     *   learner's row, ends the discovery it gave, as it does for every other method.
+     * - pending and waitlisted: a row of an enabled enrol_apply instance that is not active and
+     *   whose end date is unset or still ahead, an application awaiting a decision; waitlisted when
+     *   the row is on the waiting list (status 2). That is enrol_apply's own queue rule, the
+     *   authority on what awaits a decision: it does not read the start date, so it is tried before
+     *   it. An approved enrolment re-suspended by the expiry sweep after its end date is not
+     *   awaiting anything, and falls through to expired. enrol_apply writes an awaiting application
+     *   with the suspended status, so a teacher who suspends an approved learner whose end date is
+     *   unset or ahead puts the row back in that plugin's queue, and here it reads pending: on such
+     *   an instance a learner stops discovering an unlisted course when they are unenrolled, their
+     *   end date passes, or the instance is disabled, not when they are suspended.
+     * - none: a row whose end date precedes its start date, which core skips as well.
      * - expired: any row whose end date has passed, whatever its status - an ended enrolment, an
      *   approved application the expiry sweep suspended, a waiting-list row the queue no longer
      *   counts.
@@ -972,15 +984,16 @@ class access {
         $timeend = (int) $row->timeend;
         $none = ['type' => self::RELATIONSHIP_NONE, 'startsat' => 0, 'endsat' => 0];
 
-        // Must agree with \enrol_apply\local\queue::is_awaiting_decision(), which is the same test.
+        if ((int) $row->instancestatus !== ENROL_INSTANCE_ENABLED) {
+            return $none;
+        }
+
+        // On an enabled instance, must agree with \enrol_apply\local\queue::is_awaiting_decision(), which is the same test.
         if ($status !== ENROL_USER_ACTIVE && $row->enrol === 'apply' && ($timeend === 0 || $timeend > $now)) {
             $type = ($status === self::APPLY_WAITLIST) ? self::RELATIONSHIP_WAITLISTED : self::RELATIONSHIP_PENDING;
             return ['type' => $type, 'startsat' => $timestart, 'endsat' => $timeend];
         }
 
-        if ((int) $row->instancestatus !== ENROL_INSTANCE_ENABLED) {
-            return $none;
-        }
         if ($timeend !== 0 && $timeend < $timestart) {
             return $none;
         }
