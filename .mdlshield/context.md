@@ -36,8 +36,9 @@ for a non-default state, each recording `usermodified`.
   `moodle/course:visibility`, so a caller handing its own input to `create_course()` or
   `update_course()` cannot list or unlist for a user the form refuses.
 - The viewer is untrusted. A viewer may discover an unlisted course only through a relationship
-  with it (enrolled, also from a later date; application pending; staff; able to enrol right
-  now; or due to be enrolled on completing another course) and an unlisted
+  with it (enrolled, also from a later date; application pending on an enabled `enrol_apply`
+  instance, which reads a suspended approved learner of that plugin as pending too, as its own queue
+  does; staff; able to enrol right now; or due to be enrolled on completing another course) and an unlisted
   category only through a cohort at that category, a role there or above, or
   `moodle/category:viewhiddencategories`.
 - Anonymous visitors are untrusted and only ever meet `is_public()` / `are_public()` and
@@ -103,7 +104,12 @@ for a non-default state, each recording `usermodified`.
   move are guarded.
 - **A busy lock is not a retry.** A state write that waits five seconds for another writer throws
   `state_busy_exception` and writes nothing; the deletion guard skips such a row and logs
-  `public_state_kept_after_move`. A first course insert that meets the row the default backfill
+  `public_state_kept_after_move`, and the restore logs `restore_statebusy` and completes. The
+  deletion guard settles under the site-wide relist lock, so a relist of a category above is read
+  before or after it; when that lock is busy it demotes what is public now and logs each recorded
+  row still held back. Inside the delegated transaction of `core_course_delete_categories` the locks
+  are released before the commit, so a relist then still reads the tree before the move: a
+  documented residual, not a finding. A first course insert that meets the row the default backfill
   inserted meanwhile (the backfill takes no lock, by design, and relies on the unique key) is
   refused as busy when that row is there, and rethrown as the database's error otherwise or inside
   an open transaction.

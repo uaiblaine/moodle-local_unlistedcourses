@@ -484,7 +484,7 @@ class category_discoverability {
         // Lock-free first: a save that changes nothing takes no lock, as it checks no capability.
         [, $current] = self::read_row($categoryid);
         if ($current === $state) {
-            self::$states[$categoryid] = $state;
+            self::remember_unchanged($categoryid, $state);
             return;
         }
 
@@ -503,7 +503,7 @@ class category_discoverability {
             // Read again under the lock: both capability decisions and the write are about this row.
             [$row, $current] = self::read_row($categoryid);
             if ($current === $state) {
-                self::$states[$categoryid] = $state;
+                self::remember_unchanged($categoryid, $state);
                 return;
             }
 
@@ -774,6 +774,28 @@ class category_discoverability {
             'userid' => $userid,
             'other' => ['oldstate' => $current, 'newstate' => $state],
         ])->trigger();
+    }
+
+    /**
+     * Remember the state a call that changes nothing read, the request's answers reset if another request changed it.
+     *
+     * The state read is the stored one. When this request had remembered another, the row changed
+     * behind it, and every answer this request composed from the old read (public, unlisted ids,
+     * the course and category answers that take the category into account) is stale: they are
+     * reset with it, as {@see write()} resets them, so get_state() and is_public() never disagree
+     * within the request.
+     *
+     * @param int $categoryid The category id.
+     * @param int $state The state just read.
+     * @return void
+     */
+    private static function remember_unchanged(int $categoryid, int $state): void {
+        if (array_key_exists($categoryid, self::$states) && self::$states[$categoryid] !== $state) {
+            self::reset_caches();
+            category_access::reset_caches();
+            access::reset_caches();
+        }
+        self::$states[$categoryid] = $state;
     }
 
     /**

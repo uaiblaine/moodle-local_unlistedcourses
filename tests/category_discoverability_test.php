@@ -899,4 +899,43 @@ final class category_discoverability_test extends \advanced_testcase {
             'The predicate must cost the same for 200 categories as for 2.'
         );
     }
+
+    /**
+     * A call that changes nothing, reading a state another request wrote, resets the answers composed from the old one.
+     *
+     * The request remembers a public, effective category; another request then unlists it, which
+     * this one learns only when set_state() reads the row. The control is the same call when the
+     * remembered state is the stored one, which leaves the memo as it was.
+     *
+     * @return void
+     */
+    public function test_a_call_that_changes_nothing_resets_answers_another_request_made_stale(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $category = $this->getDataGenerator()->create_category();
+        category_discoverability::set_state((int) $category->id, category_discoverability::STATE_PUBLIC);
+        category_discoverability::reset_caches();
+        access::reset_caches();
+
+        // Control: the remembered state is the stored one, and the public answer stays remembered.
+        $this->assertTrue(category_discoverability::is_public((int) $category->id));
+        category_discoverability::set_state((int) $category->id, category_discoverability::STATE_PUBLIC);
+        $DB->set_field(
+            category_discoverability::TABLE,
+            'state',
+            category_discoverability::STATE_UNLISTED,
+            ['categoryid' => $category->id]
+        );
+        $this->assertTrue(category_discoverability::is_public((int) $category->id), 'Precondition: the answer is remembered.');
+
+        // Another request's write, learnt by a call that changes nothing.
+        category_discoverability::set_state((int) $category->id, category_discoverability::STATE_UNLISTED);
+        $this->assertSame(category_discoverability::STATE_UNLISTED, category_discoverability::get_state((int) $category->id));
+        $this->assertFalse(
+            category_discoverability::is_public((int) $category->id),
+            'The public answer must follow the state read.'
+        );
+    }
 }

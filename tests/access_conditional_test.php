@@ -570,6 +570,45 @@ final class access_conditional_test extends \advanced_testcase {
     }
 
     /**
+     * An answer of the engine that is neither null nor a result with is_met() refuses instead of failing the listing.
+     *
+     * enrol_conditional declares its answer's type, so only a fork that does not can hand the rule
+     * something else: the fork is played by a plugin object whose evaluate_conditions() returns what
+     * the test sets. The control is null, the answer of a tree with no conditions, which admits.
+     *
+     * @return void
+     */
+    public function test_an_answer_that_is_not_a_condition_result_refuses(): void {
+        $course = $this->unlisted_course();
+        $instance = $this->add_conditional($course);
+        $rule = new \ReflectionMethod(access::class, 'conditional_outcome');
+        $facts = ['holdsrow' => false, 'taken' => 0];
+        $this->become($this->meets);
+        $fork = new class extends \enrol_plugin {
+            /** @var mixed What evaluate_conditions() returns. */
+            public $answer = null;
+
+            /**
+             * The answer the test set, whatever its type.
+             *
+             * @param \stdClass $instance The instance.
+             * @param int $userid The user.
+             * @return mixed
+             */
+            public function evaluate_conditions($instance, $userid) {
+                return $this->answer;
+            }
+        };
+
+        $this->assertSame(access::NEXT_OPEN, $rule->invoke(null, $instance, $fork, time(), $facts)['type'], 'Control: null.');
+        foreach (['a string' => 'met', 'true' => true, 'an object without is_met()' => new \stdClass()] as $label => $answer) {
+            $fork->answer = $answer;
+            $outcome = $rule->invoke(null, $instance, $fork, time(), $facts);
+            $this->assertSame([access::NEXT_BLOCKED, access::BLOCKED_OFF], [$outcome['type'], $outcome['blocked']], $label);
+        }
+    }
+
+    /**
      * The methods of enrol_conditional the rule copies are the ones it was copied from.
      *
      * can_self_enrol() and is_self_enrol_available() delegate to the two protected methods that

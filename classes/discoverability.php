@@ -555,7 +555,7 @@ class discoverability {
         // Lock-free first: most calls change nothing (every course form save re-submits the state).
         [, $current] = self::read_row($courseid);
         if ($current === $state) {
-            self::$states[$courseid] = $state;
+            self::remember_unchanged($courseid, $state);
             return;
         }
 
@@ -564,7 +564,7 @@ class discoverability {
             // Read again under the lock: the capability decision and the write are about this row.
             [$row, $current] = self::read_row($courseid);
             if ($current === $state) {
-                self::$states[$courseid] = $state;
+                self::remember_unchanged($courseid, $state);
                 return;
             }
 
@@ -706,6 +706,25 @@ class discoverability {
         global $DB;
 
         return (int) $DB->insert_record(self::TABLE, $record);
+    }
+
+    /**
+     * Remember the state a call that changes nothing read, the request's answers reset if another request changed it.
+     *
+     * The state read is the stored one. When this request had remembered another, the row changed
+     * behind it, and every answer this request composed from the old read (public, unlisted ids,
+     * discoverability) is stale: they are reset with it, so get_state() and is_public() never
+     * disagree within the request.
+     *
+     * @param int $courseid The course id.
+     * @param int $state The state just read.
+     * @return void
+     */
+    private static function remember_unchanged(int $courseid, int $state): void {
+        if (array_key_exists($courseid, self::$states) && self::$states[$courseid] !== $state) {
+            access::reset_caches();
+        }
+        self::$states[$courseid] = $state;
     }
 
     /**
