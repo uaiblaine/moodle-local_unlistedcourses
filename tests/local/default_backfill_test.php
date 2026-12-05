@@ -573,4 +573,39 @@ final class default_backfill_test extends \advanced_testcase {
             $this->assertSame($deleted ? 0 : (int) $user->id, (int) $row->usermodified, $case);
         }
     }
+
+    /**
+     * A task whose recorded administrator is no user id at all names nobody on the rows it writes.
+     *
+     * The custom data is written by queue() with a real id; a value below one comes only from a
+     * damaged queue row, and is recorded as 0, the shape every unknown writer has. The control is a
+     * live administrator, named on its row.
+     *
+     * @return void
+     */
+    public function test_a_task_whose_administrator_is_no_user_id_names_nobody(): void {
+        $this->resetAfterTest();
+        $courses = [
+            'control, live' => $this->course_created_at(self::CHOSEN - 1000),
+            'negative id' => $this->course_created_at(self::CHOSEN - 100),
+        ];
+        $cutoffs = ['control, live' => self::CHOSEN - 500, 'negative id' => self::CHOSEN];
+        $this->choose_default(discoverability::STATE_UNLISTED);
+        $live = (int) $this->getDataGenerator()->create_user()->id;
+
+        foreach (['control, live' => $live, 'negative id' => -5] as $case => $userid) {
+            $legacy = $courses[$case];
+            $this->assertFalse($this->row($legacy), "{$case}: precondition, no row yet.");
+            $task = apply_default_state::create(discoverability::STATE_UNLISTED, $cutoffs[$case], $userid);
+            \core\task\manager::queue_adhoc_task($task, true);
+
+            ob_start();
+            $this->run_all_adhoc_tasks();
+            ob_end_clean();
+
+            $row = $this->row($legacy);
+            $this->assertNotFalse($row, "{$case}: the task ran.");
+            $this->assertSame($userid > 0 ? $userid : 0, (int) $row->usermodified, $case);
+        }
+    }
 }
