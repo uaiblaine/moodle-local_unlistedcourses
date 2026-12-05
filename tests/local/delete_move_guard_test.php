@@ -477,6 +477,175 @@ final class delete_move_guard_test extends \advanced_testcase {
     }
 
     /**
+     * A relist that writes while the deletion settles is read under the shared lock, and its activation is taken back.
+     *
+     * Two unlisted categories, one inside the other, hold a public course back. Another request
+     * relists the outer one: under the site-wide relist lock it predicts that the inner one still
+     * holds the course, so it asks no publish capability. Meanwhile the inner category is deleted with
+     * its contents moved into the outer one. Settled without the shared lock, the deletion reads the
+     * outer category as still unlisted, leaves the course alone, and the relist's write then makes
+     * it public with nobody having published it. The relist is played by the fixture factory: its
+     * write lands the moment the shared lock is granted, which is when a relist holding it finishes.
+     * Under the shared lock the deletion reads that write and demotes the course. The control is the
+     * same deletion with no relist in flight, where the outer category still holds the course back
+     * and its row is left alone.
+     *
+     * @return void
+     */
+    public function test_a_relist_in_flight_is_read_under_the_shared_lock_and_its_activation_taken_back(): void {
+        global $CFG, $DB;
+        require_once($CFG->dirroot . '/local/unlistedcourses/tests/fixtures/state_lock_factory.php');
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $deleter = $this->create_category_manager();
+        $CFG->lock_factory = '\\' . state_lock_factory::class;
+
+        foreach (['relist in flight' => true, 'control, no relist' => false] as $case => $relisting) {
+            $outer = $generator->create_category();
+            $doomed = $generator->create_category(['parent' => $outer->id]);
+            $course = $generator->create_course(['category' => $doomed->id]);
+            $this->set_category_state((int) $outer->id, category_discoverability::STATE_UNLISTED);
+            $this->set_category_state((int) $doomed->id, category_discoverability::STATE_UNLISTED);
+            $this->set_course_state((int) $course->id, discoverability::STATE_PUBLIC);
+            $this->assertSame([], category_discoverability::relist_activations((int) $outer->id)['courses'], "{$case}: "
+                . 'precondition, the relist predicts that the inner category still holds the course back.');
+
+            state_lock_factory::reset();
+            if ($relisting) {
+                // The relist's own write, as it lands when the relist releases the shared lock: a direct delete,
+                // because the request that wrote it resets its own caches, not this one's.
+                $relist = function () use (&$relist, $DB, $outer): void {
+                    if (end(state_lock_factory::$log) !== 'get:' . state_lock::RELIST_RESOURCE) {
+                        state_lock_factory::$ongranted = $relist;
+                        return;
+                    }
+                    $DB->delete_records(category_discoverability::TABLE, ['categoryid' => $outer->id]);
+                };
+                state_lock_factory::$ongranted = $relist;
+            }
+            $this->setUser($deleter);
+            $this->assertTrue(\core_course_category::get($doomed->id, MUST_EXIST, true)->delete_move($outer->id), $case);
+            $this->setAdminUser();
+
+            $this->assertSame((int) $outer->id, (int) get_course($course->id)->category, "{$case}: precondition, core moved it.");
+            $this->assertFalse(discoverability::is_public((int) $course->id), "{$case}: nothing the deletion moved may be public.");
+            if ($relisting) {
+                $this->assertSame(category_discoverability::STATE_DEFAULT, $this->category_state((int) $outer->id));
+                $this->assertSame(discoverability::STATE_DEFAULT, $this->course_state((int) $course->id), "{$case}: demoted.");
+                $relistat = array_search('get:' . state_lock::RELIST_RESOURCE, state_lock_factory::$log, true);
+                $rowat = array_search('get:course_' . $course->id, state_lock_factory::$log, true);
+                $this->assertIsInt($relistat, "{$case}: the deletion settles under the shared lock.");
+                $this->assertIsInt($rowat, "{$case}: the demotion takes the row lock.");
+                $this->assertLessThan($rowat, $relistat, "{$case}: the shared lock first, as set_state() takes them.");
+                $this->assertNull(state_lock_factory::$ongranted, "{$case}: precondition, the relist landed.");
+            } else {
+                $this->assertSame(category_discoverability::STATE_UNLISTED, $this->category_state((int) $outer->id));
+                $this->assertSame(discoverability::STATE_PUBLIC, $this->course_state((int) $course->id), "{$case}: left alone.");
+            }
+        }
+        state_lock_factory::reset();
+    }
+
+    /**
+     * A deletion with nothing recorded below it settles without the site-wide lock.
+     *
+     * The shared lock serialises every relist of the site, so a deletion that moved no inert public
+     * row does not take it. The control is a deletion that moved one, which does.
+     *
+     * @return void
+     */
+    public function test_a_deletion_with_nothing_recorded_takes_no_shared_lock(): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/local/unlistedcourses/tests/fixtures/state_lock_factory.php');
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $target = $generator->create_category();
+        $deleter = $this->create_category_manager();
+        $CFG->lock_factory = '\\' . state_lock_factory::class;
+
+        foreach (['nothing recorded' => false, 'control, a public row' => true] as $case => $public) {
+            $doomed = $generator->create_category();
+            $course = $generator->create_course(['category' => $doomed->id]);
+            $this->set_category_state((int) $doomed->id, category_discoverability::STATE_UNLISTED);
+            if ($public) {
+                $this->set_course_state((int) $course->id, discoverability::STATE_PUBLIC);
+            }
+            state_lock_factory::reset();
+            $this->setUser($deleter);
+            $this->assertTrue(\core_course_category::get($doomed->id, MUST_EXIST, true)->delete_move($target->id), $case);
+            $this->setAdminUser();
+            $taken = in_array('get:' . state_lock::RELIST_RESOURCE, state_lock_factory::$log, true);
+            $this->assertSame($public, $taken, $case);
+        }
+        state_lock_factory::reset();
+    }
+
+    /**
+     * A shared lock held past the timeout settles what is public now and reports what a relist may still activate.
+     *
+     * The deletion cannot wait on the relist that holds the lock, nor abort core's deletion: it
+     * demotes what the move made public now, and reports each recorded row still held back, because
+     * the relist holding the lock may have predicted on the path before the move and make it public
+     * when it writes. The control is the same deletion with the lock free, which reports nothing.
+     *
+     * @return void
+     */
+    public function test_a_busy_shared_lock_settles_what_is_public_now_and_reports_the_rest(): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/local/unlistedcourses/tests/fixtures/state_lock_factory.php');
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $target = $generator->create_category();
+        $deleter = $this->create_category_manager();
+        $CFG->lock_factory = '\\' . state_lock_factory::class;
+
+        $made = [];
+        foreach (['busy' => true, 'control, free' => false] as $case => $busy) {
+            $doomed = $generator->create_category();
+            $inner = $generator->create_category(['parent' => $doomed->id]);
+            $exposed = $generator->create_course(['category' => $doomed->id]);
+            $held = $generator->create_course(['category' => $inner->id]);
+            $this->set_category_state((int) $doomed->id, category_discoverability::STATE_UNLISTED);
+            $this->set_category_state((int) $inner->id, category_discoverability::STATE_UNLISTED);
+            $this->set_course_state((int) $exposed->id, discoverability::STATE_PUBLIC);
+            $this->set_course_state((int) $held->id, discoverability::STATE_PUBLIC);
+            $made[$case] = [$doomed, $exposed, $held];
+
+            state_lock_factory::reset();
+            state_lock_factory::$held = $busy ? [state_lock::RELIST_RESOURCE] : [];
+            $this->setUser($deleter);
+            $this->start_log();
+            $this->assertTrue(\core_course_category::get($doomed->id, MUST_EXIST, true)->delete_move($target->id), $case);
+            $this->setAdminUser();
+
+            if ($busy) {
+                $this->assertContains('timeout:' . state_lock::RELIST_RESOURCE, state_lock_factory::$log, 'Precondition.');
+            }
+            $this->assertSame(discoverability::STATE_DEFAULT, $this->course_state((int) $exposed->id), "{$case}: demoted.");
+            $this->assertSame(discoverability::STATE_PUBLIC, $this->course_state((int) $held->id), "{$case}: still held back.");
+        }
+
+        [$doomed, , $held] = $made['busy'];
+        $reports = [
+            [
+                'contextlevel' => CONTEXT_COURSE,
+                'contextinstanceid' => (int) $held->id,
+                'objectid' => null,
+                'crud' => 'r',
+                'userid' => (int) $deleter->id,
+                'other' => ['deletedcategoryid' => (int) $doomed->id, 'kind' => 'course'],
+            ],
+        ];
+        $this->assertSame($reports, self::logged_kept(), 'Only the busy deletion reports, and only the row still held back.');
+        $this->assertDebuggingCalled(
+            "local_unlistedcourses: course {$held->id} may become public after category {$doomed->id} was deleted with its "
+                . 'contents moved, because a relist held the site-wide lock; it kept its public state.',
+            DEBUG_NORMAL
+        );
+        state_lock_factory::reset();
+    }
+
+    /**
      * A row the request's memo still calls public, though a category now holds it back, is recorded and demoted.
      *
      * Earlier work in the same request can leave the public memos answering for a path that has

@@ -669,4 +669,34 @@ final class discoverability_test extends \advanced_testcase {
         $this->expectException(\coding_exception::class);
         discoverability::state_sql('c', 'c');
     }
+
+    /**
+     * A call that changes nothing, reading a state another request wrote, resets the answers composed from the old one.
+     *
+     * The request remembers a public, effective course; another request then unlists it, which
+     * this one learns only when set_state() reads the row. The control is the same call when the
+     * remembered state is the stored one, which leaves the memo as it was.
+     *
+     * @return void
+     */
+    public function test_a_call_that_changes_nothing_resets_answers_another_request_made_stale(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        discoverability::set_state((int) $course->id, discoverability::STATE_PUBLIC);
+        access::reset_caches();
+
+        // Control: the remembered state is the stored one, and the public answer stays remembered.
+        $this->assertTrue(discoverability::is_public((int) $course->id));
+        discoverability::set_state((int) $course->id, discoverability::STATE_PUBLIC);
+        $DB->set_field(discoverability::TABLE, 'state', discoverability::STATE_UNLISTED, ['courseid' => $course->id]);
+        $this->assertTrue(discoverability::is_public((int) $course->id), 'Precondition: the answer is remembered.');
+
+        // Another request's write, learnt by a call that changes nothing.
+        discoverability::set_state((int) $course->id, discoverability::STATE_UNLISTED);
+        $this->assertSame(discoverability::STATE_UNLISTED, discoverability::get_state((int) $course->id));
+        $this->assertFalse(discoverability::is_public((int) $course->id), 'The public answer must follow the state read.');
+    }
 }

@@ -382,6 +382,49 @@ final class backup_restore_test extends \advanced_testcase {
     }
 
     /**
+     * A new course whose restore default meets a busy state completes, and says so; the control gets the default.
+     *
+     * The backup carries no element, so the default is written after course.xml is parsed, on a
+     * course whose row core created first: a writer that knows its id (the default backfill) can be
+     * at it. The fixture factory holds that course's lock as such a writer would.
+     *
+     * @return void
+     */
+    public function test_a_new_course_whose_restore_default_finds_the_state_busy_completes(): void {
+        global $CFG;
+
+        require_once($CFG->dirroot . '/local/unlistedcourses/tests/fixtures/state_lock_factory.php');
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $this->setAdminUser();
+        set_config(discoverability::SETTING_RESTORE_DEFAULT, discoverability::STATE_UNLISTED, 'local_unlistedcourses');
+        $CFG->lock_factory = '\\' . fixtures\state_lock_factory::class;
+
+        foreach (['busy' => true, 'control, free' => false] as $case => $busy) {
+            $backupid = $this->backup_without_element($course);
+            $shortname = $course->shortname . '_' . $case;
+            $newid = (int) \restore_dbops::create_new_course($course->fullname, $shortname, $course->category);
+            fixtures\state_lock_factory::reset();
+            fixtures\state_lock_factory::$held = $busy ? ['course_' . $newid] : [];
+
+            $this->restore_backup($backupid, $newid, (int) get_admin()->id, \backup::TARGET_NEW_COURSE, true);
+
+            if ($busy) {
+                $this->assertContains('timeout:course_' . $newid, fixtures\state_lock_factory::$log, 'Precondition.');
+                $this->assertSame(discoverability::STATE_DEFAULT, discoverability::get_state($newid), "{$case}: nothing written.");
+                $this->assertStringContainsString(get_string('restore_statebusy', 'local_unlistedcourses'), $this->restore_log());
+            } else {
+                $this->assertTrue(discoverability::is_unlisted($newid), "{$case}: the restore default.");
+                $this->assertStringNotContainsString(
+                    get_string('restore_statebusy', 'local_unlistedcourses'),
+                    $this->restore_log()
+                );
+            }
+        }
+        fixtures\state_lock_factory::reset();
+    }
+
+    /**
      * The backup carries the element for a listed course too, which is what lets an overwrite reset the state.
      *
      * @return void
