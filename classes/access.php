@@ -32,6 +32,7 @@ use local_unlistedcourses\local\id_chunks;
  * A course in the unlisted state ({@see discoverability}) is discoverable
  * only by someone who is actively enrolled, has an enrolment that starts later,
  * has an application pending or on its waiting list, is staff of the course,
+ * waits for it in a live program of theirs ({@see get_program_courses()}),
  * could enrol right now, or will be enrolled on completing another course.
  * Everyone else must not learn that it exists, so the answer feeds course
  * listings, the enrolment page and anything else that would otherwise print its
@@ -195,6 +196,9 @@ class access {
      */
     private const ROUTE_PLUGINS = ['self', 'apply', 'fee', 'paypal', 'guest', 'autoenrol', 'coursecompleted', 'conditional'];
 
+    /** The enrol plugin of programs (enrol_muprog): one instance per program and course, enrol.customint1 naming the program. */
+    private const PROGRAM_ENROL = 'muprog';
+
     /** The next action of a viewer who is offered nothing. */
     private const NO_NEXT_ACTION = [
         'type' => self::NEXT_NONE,
@@ -213,6 +217,13 @@ class access {
      *      "userid:courseid" => bool; written with $enrolmentstate, from the same rows, and never without it.
      */
     private static array $holdsrow = [];
+
+    /**
+     * @var array Request cache of whether the viewer holds a row on an enrol_muprog instance of the course, keyed
+     *      "userid:courseid" => bool; written with $enrolmentstate, from the same rows. Every program entry is
+     *      such a row, so without one the program is not asked.
+     */
+    private static array $programrow = [];
 
     /** @var array Request cache of the discoverability answer, keyed "userid:courseid" => bool. */
     private static array $discoverable = [];
@@ -236,6 +247,12 @@ class access {
     private static array $selffacts = [];
 
     /**
+     * @var array Request cache of the viewer's program courses, keyed by user id => the whole answer of
+     *      {@see get_program_courses()} for that viewer (every course, before any filter).
+     */
+    private static array $programs = [];
+
+    /**
      * Forget everything cached for this request, both state caches included.
      *
      * Called by tests, by {@see discoverability::set_state()}, and by anything
@@ -251,10 +268,12 @@ class access {
         self::$related = [];
         self::$enrolmentstate = [];
         self::$holdsrow = [];
+        self::$programrow = [];
         self::$nextaction = [];
         self::$probed = [];
         self::$instances = [];
         self::$selffacts = [];
+        self::$programs = [];
         discoverability::reset_caches();
         category_access::reset_caches();
     }
@@ -361,8 +380,9 @@ class access {
      * course is not withheld by {@see is_course_discoverable()}, which gates the
      * enrolment page: a listing rule must not become an enrolment block.
      *
-     * Three relationships exempt a course from the category term - enrolled,
-     * application pending, staff of the course - so the people who already work
+     * The relationships exempt a course from the category term - enrolled,
+     * application pending, staff of the course, locked in a live program of the
+     * viewer's ({@see get_program_courses()}) - so the people who already work
      * in a course keep it on their own listings. Being able to enrol right now
      * does not: an open self-enrolment instance is the normal case inside an
      * unlisted category, so honouring it here would leave the category rule
@@ -654,9 +674,10 @@ class access {
         foreach ($open as $courseid) {
             $key = self::memo_key($viewer, $courseid);
             if (!isset(self::$enrolmentstate[$key])) {
-                // The two memos travel together: enrolment_has_lapsed() trusts a stored state to come with its row fact.
+                // The row memos travel with the state: enrolment_has_lapsed() and the program term trust them to.
                 self::$enrolmentstate[$key] = self::strongest_state($bycourse[$courseid] ?? [], $now);
                 self::$holdsrow[$key] = isset($bycourse[$courseid]);
+                self::$programrow[$key] = self::holds_program_row($bycourse[$courseid] ?? []);
             }
             if (in_array(self::$enrolmentstate[$key]['type'], self::DISCOVERABLE_RELATIONSHIPS, true)) {
                 continue;
@@ -800,16 +821,18 @@ class access {
     /**
      * Whether the current user already has a relationship with this course.
      *
-     * Enrolled, enrolled from a later date, staff of it, or an application pending or on its
-     * waiting list - the things that keep a course on somebody's own listings whatever the
-     * category above it says. Deliberately not {@see can_enrol()}: being able to join a course
-     * is not a relationship with it ({@see filter_courses()} says why that matters).
+     * Enrolled, enrolled from a later date, staff of it, an application pending or on its
+     * waiting list, or locked in a live program of theirs ({@see get_program_courses()}, asked only
+     * when their enrolment state is suspended and they hold an enrol_muprog row there) - the things
+     * that keep a course on somebody's own listings whatever the category above it says.
+     * Deliberately not {@see can_enrol()}: being able to join a course is not a relationship with it
+     * ({@see filter_courses()} says why that matters).
      *
      * Memoised per viewer and course: setUser() and "log in as" switch users
      * inside one request, and this answer is entirely a property of the viewer.
      *
      * @param int $courseid The course id.
-     * @return bool True when this user is enrolled or scheduled, is staff, or has applied.
+     * @return bool True when this user is enrolled or scheduled, is staff, has applied, or waits in a program.
      */
     private static function has_course_relationship(int $courseid): bool {
         global $USER;
@@ -825,7 +848,7 @@ class access {
      * Work out the course relationship, with no memo in the way.
      *
      * @param int $courseid The course id.
-     * @return bool True when this user is enrolled or scheduled, is staff, or has applied.
+     * @return bool True when this user is enrolled or scheduled, is staff, has applied, or waits in a program.
      */
     private static function compute_course_relationship(int $courseid): bool {
         global $USER;
@@ -849,7 +872,21 @@ class access {
         }
 
         // An allow-list, not "anything but none": a suspended or ended enrolment ties nobody to an unlisted course.
-        if (in_array(self::get_enrolment_state($courseid)['type'], self::DISCOVERABLE_RELATIONSHIPS, true)) {
+        $state = self::get_enrolment_state($courseid)['type'];
+        if (in_array($state, self::DISCOVERABLE_RELATIONSHIPS, true)) {
+            return true;
+        }
+
+        /* A course the viewer waits for in a live program of theirs: {@see get_program_courses()} owns
+           the rule. A locked program row is suspended, so the viewer's state is at least that, and it is
+           a row holds_program_row() finds: the program is asked only then, so nobody else, a learner
+           suspended by another method included, pays its statements. */
+        $programrow = self::$programrow[self::memo_key((int) $USER->id, $courseid)] ?? false;
+        if (
+            $state === self::RELATIONSHIP_SUSPENDED
+            && $programrow
+            && (self::get_program_courses([$courseid])[$courseid]['locked'] ?? false)
+        ) {
             return true;
         }
 
@@ -1085,10 +1122,30 @@ class access {
             ['userid' => $USER->id, 'courseid' => $courseid]
         );
 
-        // The two memos travel together: enrolment_has_lapsed() trusts a stored state to come with its row fact.
+        // The row memos travel with the state: enrolment_has_lapsed() and the program term trust them to.
         self::$enrolmentstate[$key] = self::strongest_state($rows, time());
         self::$holdsrow[$key] = (bool) $rows;
+        self::$programrow[$key] = self::holds_program_row($rows);
         return self::$enrolmentstate[$key];
+    }
+
+    /**
+     * Whether one course's rows include one a program could hold.
+     *
+     * A row on an enrol_muprog instance: {@see read_program_courses()} reads nothing else, so a course
+     * without one has no program entry and its viewer pays no program statement for it. Only the
+     * method is read; the instance and row terms stay {@see read_program_courses()}'s alone.
+     *
+     * @param array $rows The viewer's user_enrolments rows of one course, each with its enrol (the plugin name).
+     * @return bool True when one of them is such a row.
+     */
+    private static function holds_program_row(array $rows): bool {
+        foreach ($rows as $row) {
+            if ($row->enrol === self::PROGRAM_ENROL) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -1113,6 +1170,198 @@ class access {
             }
         }
         return $best;
+    }
+
+    /**
+     * The current user's courses in their live programs (enrol_muprog), and which of them are locked.
+     *
+     * Allocating a user to a program gives them, at once, a suspended user_enrolments row on the
+     * program's enrol_muprog instance of every course in it; the program's own sync activates a row
+     * once the allocation has started and the previous item is complete, and suspends it again when
+     * the allocation is archived or ends. A suspended row alone cannot tell "waiting to open" from
+     * "ended": the allocation can, so this reads it. A program counts for a course when ALL of these
+     * hold:
+     *
+     * - the viewer holds a row on an enabled enrol_muprog instance of the course (whatever the row's
+     *   status), whose customint1 names the program;
+     * - the viewer's own allocation to that program is not archived and has not ended (its end date
+     *   unset or still ahead);
+     * - the program is neither archived nor a draft;
+     * - the program still holds the course as an item.
+     *
+     * Per program, `locked` is true when that row is not active, and `opensat` is the allocation's
+     * start date when the entry is locked and that date is still ahead, else 0 (locked until the
+     * previous item is complete, or not locked). Per course, `locked` is true when the strongest
+     * relationship of ALL the viewer's rows in the course ({@see strongest_state()}) is suspended AND
+     * at least one program entry is locked: an enrolment that is active, starts later, or awaits a
+     * decision, by any method, wins over the program. The precedence lives here; a consumer reads
+     * `locked` and never re-derives it.
+     *
+     * A self-allocation the viewer could still make, and a request awaiting approval, are no entry:
+     * only an allocation is.
+     *
+     * Empty for a visitor or the guest account (without a statement), and when programs are not
+     * available on the site: enrol_muprog disabled, or tool_muprog's tables absent (enrol_muprog
+     * installs and enables itself without them). Neither plugin is asked anything: their tables are
+     * read, as their own sync reads them, and none of their classes is named.
+     *
+     * At most two statements per viewer per request, both driven by the viewer's user id, with no
+     * list of courses: the viewer's program rows, and, only when there is one, every row the viewer
+     * holds (the strongest state per course). Memoised per viewer for the whole set, whatever
+     * $courseids asks, and dropped by {@see reset_caches()}. Nothing is cached across requests: an
+     * allocation that ends changes no user_enrolments row.
+     *
+     * @param array|null $courseids Course ids to answer for; null for every program course of the viewer.
+     * @return array courseid => {locked: bool, programs: list of {programid: int, name: string (the stored
+     *         full name, unformatted), locked: bool, opensat: int}}, programs ordered by opensat 0 first,
+     *         then opensat ascending, then name, then programid. A course with no program entry is absent.
+     */
+    public static function get_program_courses(?array $courseids = null): array {
+        global $USER;
+
+        if (self::refuses_viewer()) {
+            return [];
+        }
+        $viewer = (int) $USER->id;
+        if (!array_key_exists($viewer, self::$programs)) {
+            self::$programs[$viewer] = self::read_program_courses($viewer);
+        }
+        $all = self::$programs[$viewer];
+        if ($courseids === null) {
+            return $all;
+        }
+
+        $answer = [];
+        foreach (array_unique(array_map('intval', $courseids)) as $courseid) {
+            if (isset($all[$courseid])) {
+                $answer[$courseid] = $all[$courseid];
+            }
+        }
+        return $answer;
+    }
+
+    /**
+     * The address of the page that sends the current user to their program for a course.
+     *
+     * For a consumer that links a course the viewer waits for in a program. The page itself decides
+     * where it goes, from {@see get_program_courses()} for whoever opens it: the course page when
+     * they hold no program entry there, the one program's page, or a list of their programs.
+     *
+     * @param int $courseid The course id.
+     * @return \core\url The page's address.
+     */
+    public static function program_page_url(int $courseid): \core\url {
+        return new \core\url('/local/unlistedcourses/program.php', ['courseid' => $courseid]);
+    }
+
+    /**
+     * Whether programs can be read on this site: enrol_muprog enabled, tool_muprog's tables present
+     * and its program table carrying the draft column, which a later 5.3 build of tool_muprog added.
+     *
+     * @return bool True when the program tables may be read.
+     */
+    private static function programs_available(): bool {
+        global $DB;
+
+        // Enrol_muprog enables itself on install and does not need tool_muprog, whose tables are read.
+        // The column is asked after the tables: field_exists() throws on a missing table.
+        $dbman = $DB->get_manager();
+        return enrol_is_enabled(self::PROGRAM_ENROL)
+            && $dbman->table_exists('tool_muprog_allocation')
+            && $dbman->field_exists('tool_muprog_program', 'draft');
+    }
+
+    /**
+     * Read one viewer's program courses: the rule of {@see get_program_courses()}, with no memo in the way.
+     *
+     * @param int $viewer The user id.
+     * @return array The answer of {@see get_program_courses()} for every program course of the viewer.
+     */
+    private static function read_program_courses(int $viewer): array {
+        global $DB;
+
+        if (!self::programs_available()) {
+            return [];
+        }
+
+        $now = time();
+        // One condition per line: each is a guard of its own.
+        $entries = $DB->get_records_sql(
+            "SELECT ue.id, ue.status, e.courseid, e.customint1 AS programid, a.timestart, p.fullname
+               FROM {user_enrolments} ue
+               JOIN {enrol} e ON e.id = ue.enrolid
+               JOIN {tool_muprog_allocation} a ON a.programid = e.customint1
+               JOIN {tool_muprog_program} p ON p.id = a.programid
+              WHERE ue.userid = :userid
+                AND a.userid = ue.userid
+                AND e.enrol = :plugin
+                AND e.status = :enabled
+                AND a.archived = 0
+                AND (a.timeend IS NULL OR a.timeend > :now)
+                AND p.archived = 0
+                AND p.draft = 0
+                AND EXISTS (SELECT 1 FROM {tool_muprog_item} i WHERE i.programid = p.id AND i.courseid = e.courseid)",
+            [
+                'userid' => $viewer,
+                'plugin' => self::PROGRAM_ENROL,
+                'enabled' => ENROL_INSTANCE_ENABLED,
+                'now' => $now,
+            ]
+        );
+        if (!$entries) {
+            return [];
+        }
+
+        $bycourse = [];
+        foreach ($entries as $entry) {
+            $locked = (int) $entry->status !== ENROL_USER_ACTIVE;
+            $timestart = (int) $entry->timestart;
+            // Enrol_muprog keeps one instance per program and course, so one entry per pair.
+            $bycourse[(int) $entry->courseid][(int) $entry->programid] = [
+                'programid' => (int) $entry->programid,
+                'name' => (string) $entry->fullname,
+                'locked' => $locked,
+                'opensat' => ($locked && $timestart > $now) ? $timestart : 0,
+            ];
+        }
+
+        // Every row the viewer holds, as prime_probe() reads them: the strongest state of each program course.
+        $rows = $DB->get_records_sql(
+            "SELECT ue.id, ue.status, ue.timestart, ue.timeend, e.courseid, e.enrol, e.status AS instancestatus
+               FROM {user_enrolments} ue
+               JOIN {enrol} e ON e.id = ue.enrolid
+              WHERE ue.userid = :userid",
+            ['userid' => $viewer]
+        );
+        $rowsbycourse = [];
+        foreach ($rows as $row) {
+            $rowsbycourse[(int) $row->courseid][] = $row;
+        }
+
+        $answer = [];
+        ksort($bycourse);
+        foreach ($bycourse as $courseid => $programs) {
+            $programs = array_values($programs);
+            usort($programs, fn(array $a, array $b): int => self::program_order($a) <=> self::program_order($b));
+            $state = self::strongest_state($rowsbycourse[$courseid] ?? [], $now)['type'];
+            $anylocked = in_array(true, array_column($programs, 'locked'), true);
+            $answer[$courseid] = [
+                'locked' => $state === self::RELATIONSHIP_SUSPENDED && $anylocked,
+                'programs' => $programs,
+            ];
+        }
+        return $answer;
+    }
+
+    /**
+     * The sort key of one program entry: opensat ascending, so 0 first, then name, then programid.
+     *
+     * @param array $entry A program entry of {@see get_program_courses()}.
+     * @return array The key, compared with the spaceship operator.
+     */
+    private static function program_order(array $entry): array {
+        // Opensat is never negative, so ascending order already puts the entries without a date first.
+        return [$entry['opensat'], $entry['name'], $entry['programid']];
     }
 
     /**

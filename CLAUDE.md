@@ -11,8 +11,9 @@ tables (`local_unlistedcourses_state`, `local_unlistedcourses_catstate`, a row o
 non-default states), **three capabilities** (`local/unlistedcourses:publish`,
 `local/unlistedcourses:managecategorystate`, `local/unlistedcourses:publishcategory`), three
 events (`course_state_updated`, `category_state_updated`, `public_state_kept_after_move`), two settings (the default state of a new course and of a course restored from a
-backup without one, listed or unlisted, never public), two pages
-(`category.php`, the category's editing surface, with one template for its preview, and
+backup without one, listed or unlisted, never public), three pages
+(`category.php`, the category's editing surface, with one template for its preview,
+`program.php`, which sends a learner to their program for a course, and
 `applydefault.php`, which queues the adhoc task `task\apply_default_state` that gives the
 creation default to the courses that predate it, `local\default_backfill`). **The
 component name is narrower than its scope** — it was born as "unlisted courses" and now
@@ -32,6 +33,8 @@ mdl mutate moodle-local_unlistedcourses-503 \
   /Users/uaiblaine/dev/moodle-local_unlistedcourses-503/mutations/gates.conf --stack m503
 mdl mutate moodle-local_unlistedcourses-503 \
   /Users/uaiblaine/dev/moodle-local_unlistedcourses-503/mutations/category_relist.conf --fast --db pgsql
+mdl mutate moodle-local_unlistedcourses-503 \
+  /Users/uaiblaine/dev/moodle-local_unlistedcourses-503/mutations/muprog.conf --fast --db pgsql
 ```
 
 ## Agent orchestration budget (fleet rule, repeated here on purpose)
@@ -149,6 +152,20 @@ before `mdl upgrade` (`php admin/cli/cfg.php --component=local_unlistedcourses -
   method (its cohort is a condition), and never name a class of `enrol_conditional` or
   `local_enrolconditions` (optional plugins: `is_callable()` on the plugin object). The route's
   kind `conditional` is the plugin name and has nothing to do with `NEXT_CONDITIONAL`.
+- **Programs (`enrol_muprog`) are read from `tool_muprog`'s tables, never through a class of either
+  plugin** (both optional, 5.3 only). Allocation makes a suspended row on every program course at
+  once, so a suspended state cannot tell "waiting to open" from "ended": `get_program_courses()`
+  reads the viewer's own allocation (not archived, end unset or ahead), the program (not archived,
+  not draft), the item, and the instance (enabled, `enrol = 'muprog'`, `customint1` = program).
+  Per-course `locked` = strongest state over ALL rows is suspended AND an entry is locked, so any
+  other enrolment wins; `compute_course_relationship()` asks it only on a suspended state with a
+  row on an `enrol_muprog` instance (`holds_program_row()`, memoised with the state as `$holdsrow`
+  is), so the probe counts of a learner suspended by another method do not move. Two statements
+  per viewer and request, memoised per viewer (not `memo_key()`: the whole set is one
+  answer), never across requests. `program.php` never reads the course. `access_program_test` and
+  `program_page_test` drive muprog's generator and sync; `.mdl-ci.yml` installs `tool_muprog` on
+  the 5.3 legs (its dependencies come through its version.php), and `mutations/muprog.conf` holds
+  every term. muprog's `active` config only says "a live program exists": the rule never reads it.
 - **The capability check lives in `discoverability::set_state()` and nowhere else.** The
   course form is one of four writers — the web service and `tool_uploadcourse` dispatch the
   same `after_form_submission` hook (`create_course()` dispatches it after the course row is

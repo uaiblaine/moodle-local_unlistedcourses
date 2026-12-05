@@ -61,6 +61,21 @@ for a non-default state, each recording `usermodified`.
   `require_capability(managecategorystate)`; its form saves through
   `category_discoverability::set_state()`. A settings-navigation node leads to it for holders
   of the capability. One template, `category_preview.mustache`.
+- A second page script, `program.php?courseid=N`, read-only (GET, no write, no session key):
+  `require_login(null, false)` (a visitor is sent to the login page, never logged in as the guest
+  account), the guest account redirected home, then `local\program_page::outcome()` decides from
+  the viewer's own program entries (`access::get_program_courses()`): none redirects to
+  `/course/view.php?id=N` without reading the course (a missing, an unlisted and an unrelated id
+  answer alike), one to `tool_muprog`'s own `/admin/tool/muprog/my/program.php?id=P`, several are
+  listed through `program_list.mustache` (names through `format_string(..., ['escape' => false])`
+  in the program's context into a double stash). The course is never read or named there.
+- `access::get_program_courses()` reads `tool_muprog`'s allocation, program and item tables and the
+  viewer's `user_enrolments` (at most two statements per viewer and request); neither
+  `tool_muprog` nor `enrol_muprog` is a dependency, and none of their classes is named. It answers
+  `[]` for a visitor and the guest account, and while `enrol_muprog` is disabled or the tables are
+  absent. A course the viewer is locked in by a live program of their own is a course relationship,
+  asked only when their enrolment state there is `suspended` and they hold a row on an
+  `enrol_muprog` instance of the course.
 - Hooks: `after_form_definition` and `after_form_submission` (the course form's
   "Discoverability" select, also reached by the course web service and `tool_uploadcourse`
   because core dispatches the hook from `create_course()` and `update_course()`). One observer,

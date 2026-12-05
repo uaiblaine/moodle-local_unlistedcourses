@@ -10,7 +10,7 @@ and edited from the course settings form:
 | State | Meaning |
 |---|---|
 | **Listed** (default, no row) | A course like any other. |
-| **Unlisted** | Named only to people who are enrolled (also from a later date), have an application awaiting a decision, could enrol right now, will be enrolled once they complete another course, or are staff. The course stays `visible = 1` and keeps working through a direct link; it simply stops being named to anyone who is not entitled to it. |
+| **Unlisted** | Named only to people who are enrolled (also from a later date), have an application awaiting a decision, wait for it in one of their programs, could enrol right now, will be enrolled once they complete another course, or are staff. The course stays `visible = 1` and keeps working through a direct link; it simply stops being named to anyone who is not entitled to it. |
 | **Public** | In addition to being listed, the course's landing page may be served to visitors who are **not logged in**, on a site that keeps `forcelogin = 1` - so a link pasted into a messaging app shows a preview. |
 
 The component name is narrower than its scope. It was born as "unlisted courses" and now
@@ -184,7 +184,8 @@ Somebody may discover an unlisted course when any of these holds:
   action is conditional): an instance inside its enrolment window on which they hold no row, for a
   viewer actively enrolled in the prerequisite course the instance names;
 - they are staff - `moodle/course:view` or `moodle/course:viewhiddencourses` on the course, except
-  through a role their own suspended, ended or disabled-method enrolment left behind (below).
+  through a role their own suspended, ended or disabled-method enrolment left behind (below);
+- they wait for the course in one of their programs (below).
 
 The relationships in that list are an explicit allow-list - enrolled, scheduled, pending,
 waitlisted. A suspended or expired enrolment keeps nothing by itself, though the course stays
@@ -199,6 +200,24 @@ enrolment at all, the capability held at a category or the whole site, `moodle/c
 manager), or another enrolment of theirs in the course that is active, starts later or awaits a
 decision keeps them staff. Reactivating the enrolment (or enabling its method again), or a role
 above the course, restores the course to them.
+
+### Programs (optional)
+
+On a site with the programs plugins `tool_muprog` and `enrol_muprog`, allocating a learner to a
+program enrols them at once in every course of it, suspended, and the program opens each course in
+its turn. Such a suspended enrolment would keep nothing by itself, so this plugin reads the
+learner's allocation: a course the learner waits for in a live program of theirs is discoverable to
+them while it is locked, and stops being so when the allocation is archived or ends, the program is
+archived, or the course leaves it. An enrolment of theirs in the course by any other method that is
+active, starts later or awaits a decision wins over the program. Neither plugin is required; without
+them, or with `enrol_muprog` disabled, nothing changes.
+
+`access::get_program_courses()` gives a theme or block the current user's program courses, which of
+them are locked and when each one opens; `access::program_page_url($courseid)` links the page
+`local/unlistedcourses/program.php?courseid=N`, which sends a logged-in user to the course page when
+they have no program for it, straight to the program when they have one, and lists their programs
+for that course when they have several. The page reads nothing about the course itself, so it
+answers alike for a missing, an unlisted and an unrelated course, and the guest account is sent home.
 
 There is no cohort setting of this plugin's own: restricting who may join an unlisted course
 is the enrolment method's job, through `enrol.customint5`, the "only cohort members" field
@@ -591,7 +610,8 @@ not take back to listed fires `public_state_kept_after_move`; the site's log sto
 their own retention and privacy rules. The plugin stores no files and no user preferences.
 
 The report builder data sources described under [Reporting](#reporting) read both tables and
-store nothing.
+store nothing. On a site with programs, the plugin also reads `tool_muprog`'s program, item and
+allocation tables and stores nothing from them.
 
 The only personal data is `usermodified`, and the Privacy API covers it; a row written by the task
 that applies the default to existing courses records the administrator who queued it there, as any
