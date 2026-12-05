@@ -925,17 +925,76 @@ final class category_discoverability_test extends \advanced_testcase {
         $DB->set_field(
             category_discoverability::TABLE,
             'state',
-            category_discoverability::STATE_UNLISTED,
+            category_discoverability::STATE_DEFAULT,
             ['categoryid' => $category->id]
         );
         $this->assertTrue(category_discoverability::is_public((int) $category->id), 'Precondition: the answer is remembered.');
 
-        // Another request's write, learnt by a call that changes nothing.
-        category_discoverability::set_state((int) $category->id, category_discoverability::STATE_UNLISTED);
-        $this->assertSame(category_discoverability::STATE_UNLISTED, category_discoverability::get_state((int) $category->id));
+        /* Another request's write, learnt by a call that changes nothing. Listed, so that only the
+           remembered state disagrees: the unlisted ids this request read hold neither state. */
+        category_discoverability::set_state((int) $category->id, category_discoverability::STATE_DEFAULT);
+        $this->assertSame(category_discoverability::STATE_DEFAULT, category_discoverability::get_state((int) $category->id));
         $this->assertFalse(
             category_discoverability::is_public((int) $category->id),
             'The public answer must follow the state read.'
         );
+    }
+
+    /**
+     * A call that changes nothing resets what the lists of unlisted and public ids remembered of another state.
+     *
+     * The lists are read without the state of each category ({@see category_discoverability::unlisted_ids()},
+     * {@see category_discoverability::public_ids()}): a request that composed a course's public answer
+     * from them never remembered the category's own state, so only the lists can tell that another
+     * request changed it. Each case is a write by another request, learnt by a call that changes nothing;
+     * the precondition shows the stale answer before that call.
+     *
+     * @return void
+     */
+    public function test_a_call_that_changes_nothing_resets_the_lists_another_request_made_stale(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $generator = $this->getDataGenerator();
+
+        // Listed to unlisted, seen through the unlisted ids a course's public answer read.
+        $category = $generator->create_category();
+        $course = $generator->create_course(['category' => $category->id]);
+        discoverability::set_state((int) $course->id, discoverability::STATE_PUBLIC);
+        category_discoverability::reset_caches();
+        access::reset_caches();
+        $this->assertTrue(discoverability::is_public((int) $course->id), 'Control: public under a listed category.');
+        $DB->insert_record(category_discoverability::TABLE, (object) [
+            'categoryid' => $category->id,
+            'state' => category_discoverability::STATE_UNLISTED,
+            'usermodified' => 0,
+            'timemodified' => time(),
+        ]);
+        $this->assertTrue(discoverability::is_public((int) $course->id), 'Precondition: the answer is remembered.');
+        category_discoverability::set_state((int) $category->id, category_discoverability::STATE_UNLISTED);
+        $this->assertContains((int) $category->id, category_discoverability::unlisted_ids());
+        $this->assertFalse(discoverability::is_public((int) $course->id), 'The course answer must follow the state read.');
+
+        /* Unlisted to listed: the unlisted ids must let the category go. A fresh read, so that only
+           the list remembers the category. */
+        category_discoverability::reset_caches();
+        access::reset_caches();
+        $this->assertFalse(discoverability::is_public((int) $course->id), 'Control: held back by the unlisted category.');
+        $DB->delete_records(category_discoverability::TABLE, ['categoryid' => $category->id]);
+        $this->assertContains((int) $category->id, category_discoverability::unlisted_ids(), 'Precondition: remembered.');
+        category_discoverability::set_state((int) $category->id, category_discoverability::STATE_DEFAULT);
+        $this->assertNotContains((int) $category->id, category_discoverability::unlisted_ids());
+        $this->assertTrue(discoverability::is_public((int) $course->id), 'The course answer must follow the state read.');
+
+        // Public to listed, seen through the public ids.
+        $public = $generator->create_category();
+        category_discoverability::set_state((int) $public->id, category_discoverability::STATE_PUBLIC);
+        category_discoverability::reset_caches();
+        $this->assertContains((int) $public->id, category_discoverability::public_ids(), 'Control: listed as public.');
+        $DB->delete_records(category_discoverability::TABLE, ['categoryid' => $public->id]);
+        $this->assertContains((int) $public->id, category_discoverability::public_ids(), 'Precondition: remembered.');
+        category_discoverability::set_state((int) $public->id, category_discoverability::STATE_DEFAULT);
+        $this->assertNotContains((int) $public->id, category_discoverability::public_ids());
     }
 }
