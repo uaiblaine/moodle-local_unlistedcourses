@@ -209,12 +209,15 @@ program enrols them at once in every course of it, suspended, and the program op
 its turn. Such a suspended enrolment would keep nothing by itself, so this plugin reads the
 learner's allocation: a course the learner waits for in a live program of theirs is discoverable to
 them while it is locked, and stops being so when the allocation is archived or ends, the program is
-archived, or the course leaves it. An enrolment of theirs in the course by any other method that is
+archived, the course leaves it, or the learner's program enrolment in the course carries an end date
+that has passed. An enrolment of theirs in the course by any other method that is
 active, starts later or awaits a decision wins over the program. Neither plugin is required; without
 them, or with `enrol_muprog` disabled, nothing changes.
 
 `access::get_program_courses()` gives a theme or block the current user's program courses, which of
-them are locked and when each one opens; `access::program_page_url($courseid)` links the page
+them are locked and when each one opens; each program's `name` is the stored full name, so whoever
+prints it passes it through `format_string()` and escapes it. `access::program_page_url($courseid)`
+links the page
 `local/unlistedcourses/program.php?courseid=N`, which sends a logged-in user to the course page when
 they have no program for it, straight to the program when they have one, and lists their programs
 for that course when they have several. The page reads nothing about the course itself, so it

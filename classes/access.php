@@ -1187,7 +1187,10 @@ class access {
      * - the viewer's own allocation to that program is not archived and has not ended (its end date
      *   unset or still ahead);
      * - the program is neither archived nor a draft;
-     * - the program still holds the course as an item.
+     * - the program still holds the course as an item;
+     * - the row's own end date is unset or still ahead. Tool_muprog writes none (an allocation's end is
+     *   on the allocation) and its sync never rewrites one, so a date put there by other code stays,
+     *   and core grants nothing through that row once it has passed.
      *
      * Per program, `locked` is true when that row is not active, and `opensat` is the allocation's
      * start date when the entry is locked and that date is still ahead, else 0 (locked until the
@@ -1212,9 +1215,12 @@ class access {
      * allocation that ends changes no user_enrolments row.
      *
      * @param array|null $courseids Course ids to answer for; null for every program course of the viewer.
-     * @return array courseid => {locked: bool, programs: list of {programid: int, name: string (the stored
-     *         full name, unformatted), locked: bool, opensat: int}}, programs ordered by opensat 0 first,
-     *         then opensat ascending, then name, then programid. A course with no program entry is absent.
+     * @return array courseid => {locked: bool, programs: list of {programid: int, name: string, locked: bool,
+     *         opensat: int}}, programs ordered by opensat 0 first, then opensat ascending, then name, then
+     *         programid. A course with no program entry is absent. `name` is the program's stored full name:
+     *         unformatted and unescaped, so a consumer passes it through format_string() with the program's
+     *         context (tool_muprog_program.contextid) and escapes it for where it is printed, as
+     *         {@see \local_unlistedcourses\output\program_list} and its template do.
      */
     public static function get_program_courses(?array $courseids = null): array {
         global $USER;
@@ -1255,8 +1261,9 @@ class access {
     }
 
     /**
-     * Whether programs can be read on this site: enrol_muprog enabled, tool_muprog's tables present
-     * and its program table carrying the draft column, which a later 5.3 build of tool_muprog added.
+     * Whether programs can be read on this site: enrol_muprog enabled, every tool_muprog table that
+     * {@see read_program_courses()} reads present, and the program table carrying the draft column,
+     * which a later 5.3 build of tool_muprog added.
      *
      * @return bool True when the program tables may be read.
      */
@@ -1268,6 +1275,8 @@ class access {
         $dbman = $DB->get_manager();
         return enrol_is_enabled(self::PROGRAM_ENROL)
             && $dbman->table_exists('tool_muprog_allocation')
+            && $dbman->table_exists('tool_muprog_program')
+            && $dbman->table_exists('tool_muprog_item')
             && $dbman->field_exists('tool_muprog_program', 'draft');
     }
 
@@ -1296,6 +1305,7 @@ class access {
                 AND a.userid = ue.userid
                 AND e.enrol = :plugin
                 AND e.status = :enabled
+                AND (ue.timeend = 0 OR ue.timeend > :rowend)
                 AND a.archived = 0
                 AND (a.timeend IS NULL OR a.timeend > :now)
                 AND p.archived = 0
@@ -1305,6 +1315,7 @@ class access {
                 'userid' => $viewer,
                 'plugin' => self::PROGRAM_ENROL,
                 'enabled' => ENROL_INSTANCE_ENABLED,
+                'rowend' => $now,
                 'now' => $now,
             ]
         );
