@@ -15,7 +15,8 @@ Version `2026100517`: courses a learner waits for in a program (`enrol_muprog`).
   start) stays discoverable to them while unlisted, and is let through by an unlisted category.
   It stops being so when their allocation is archived or ends, the program is archived or is a
   draft, the course leaves the program, their program enrolment in the course carries a passed end
-  date (nothing in `tool_muprog` writes or clears one), or `enrol_muprog` is disabled. Another enrolment of theirs
+  date (`tool_muprog` sets none and its sync never rewrites one), or `enrol_muprog` is disabled.
+  Another enrolment of theirs
   in the course that is active, starts later or awaits a decision wins over the program.
 - `access::get_program_courses()`: the current user's program courses, whether each is locked, and
   per program whether it is locked and when it opens; at most two statements per request. A

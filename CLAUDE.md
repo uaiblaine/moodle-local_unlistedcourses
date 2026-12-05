@@ -157,7 +157,7 @@ before `mdl upgrade` (`php admin/cli/cfg.php --component=local_unlistedcourses -
   once, so a suspended state cannot tell "waiting to open" from "ended": `get_program_courses()`
   reads the viewer's own allocation (not archived, end unset or ahead), the program (not archived,
   not draft), the item, the instance (enabled, `enrol = 'muprog'`, `customint1` = program) and the
-  row's own end (unset or ahead: muprog never writes or clears one). `programs_available()` asks
+  row's own end (unset or ahead: muprog sets none and its sync never rewrites one). `programs_available()` asks
   for every muprog table the statement reads, one condition and one gate each. The entry's `name`
   is raw: every consumer formats and escapes it.
   Per-course `locked` = strongest state over ALL rows is suspended AND an entry is locked, so any
