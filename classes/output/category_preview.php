@@ -129,10 +129,12 @@ class category_preview implements \renderable, \templatable {
             $listing = cohort_get_cohorts($this->context->id, 0, self::PERPAGE);
             $counts = self::member_counts(array_keys($listing['cohorts']));
             foreach ($listing['cohorts'] as $cohort) {
+                $members = (int) ($counts[(int) $cohort->id] ?? 0);
                 $cohorts[] = [
                     // Plain spelling: the template puts the name in a double stash.
                     'name' => format_string($cohort->name, true, ['context' => $this->context, 'escape' => false]),
-                    'members' => (int) ($counts[(int) $cohort->id] ?? 0),
+                    'members' => $members,
+                    'memberslabel' => get_string('preview_cohortmembers', 'local_unlistedcourses', $members),
                 ];
             }
             $cohortsmore = max(0, (int) $listing['totalcohorts'] - count($cohorts));
@@ -152,6 +154,7 @@ class category_preview implements \renderable, \templatable {
         $relistcourses = count($activations['courses']);
         $relistcategories = count($activations['categories']);
         $relistwarning = $relistcourses + $relistcategories > 0;
+        $roleholders = self::count_role_holders($pathids);
 
         return [
             'state' => $state,
@@ -164,12 +167,20 @@ class category_preview implements \renderable, \templatable {
             'cohorts' => $cohorts,
             'hascohorts' => (bool) $cohorts,
             'cohortsmore' => $cohortsmore,
+            'cohortsmorelabel' => get_string('preview_cohortsmore', 'local_unlistedcourses', $cohortsmore),
             'cohortsurl' => (new \moodle_url('/cohort/index.php', ['contextid' => $this->context->id]))->out(false),
-            'roleholders' => self::count_role_holders($pathids),
+            'roleholders' => $roleholders,
+            'roleholderslabel' => get_string('preview_roleholders', 'local_unlistedcourses', $roleholders),
             'visiblecount' => $visiblecount,
+            'visiblelabel' => get_string('preview_visible', 'local_unlistedcourses', $visiblecount),
             'nobodywarning' => $unlisted && $visiblecount === 0,
             'relistcourses' => $relistcourses,
             'relistcategories' => $relistcategories,
+            // The two counts are ints: the sentence is built here and printed escaped once.
+            'relistlabel' => get_string('preview_relist', 'local_unlistedcourses', (object) [
+                'courses' => $relistcourses,
+                'categories' => $relistcategories,
+            ]),
             'relistwarning' => $relistwarning,
             'relistblocked' => $relistwarning
                 && !category_discoverability::may_relist($categoryid, (int) $USER->id, $activations),
@@ -222,12 +233,16 @@ class category_preview implements \renderable, \templatable {
             'cohorts' => [],
             'hascohorts' => false,
             'cohortsmore' => 0,
+            'cohortsmorelabel' => '',
             'cohortsurl' => (new \moodle_url('/cohort/index.php', ['contextid' => $this->context->id]))->out(false),
             'roleholders' => 0,
+            'roleholderslabel' => '',
             'visiblecount' => 0,
+            'visiblelabel' => '',
             'nobodywarning' => false,
             'relistcourses' => 0,
             'relistcategories' => 0,
+            'relistlabel' => '',
             'relistwarning' => false,
             'relistblocked' => false,
             'themewarning' => self::theme_warning(),
