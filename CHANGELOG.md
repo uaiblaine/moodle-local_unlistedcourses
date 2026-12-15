@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+Version `2026100518`: the figures the category preview states (members of a cohort, cohorts not shown, role
+holders, people who still see the category, and the courses and categories a relist would make public) are built
+by the preview's export and printed escaped once, not handed to the `{{#str}}` helper (D200, K41). No visible
+change; a new test scans every template for a string helper that takes a variable, and another renders each
+sentence. No database changes.
+
 Version `2026100517`: courses a learner waits for in a program (`enrol_muprog`). No database changes.
 
 ### Added

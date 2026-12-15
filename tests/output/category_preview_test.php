@@ -785,6 +785,71 @@ final class category_preview_test extends \advanced_testcase {
     }
 
     /**
+     * Every sentence of the panel that states a figure is the lang string built from the integers and printed
+     * escaped once, with a cohort named with a quote, an ampersand and a bracket on the same page. The figures
+     * are ints and the relist counts an object of two ints, so the control is that each sentence is the text
+     * of its own element, and that the name beside them is escaped once.
+     *
+     * @return void
+     */
+    public function test_the_figure_sentences_are_built_by_the_export_and_printed_once(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $generator = $this->getDataGenerator();
+        $name = 'O\'Brien "A&B" <i>';
+        $category = $generator->create_category();
+        $context = \core\context\coursecat::instance($category->id);
+        $cohort = $this->create_cohort_at($context, $name);
+        $this->add_to_cohort((int) $cohort->id, (int) $generator->create_user()->id);
+        $this->add_to_cohort((int) $cohort->id, (int) $generator->create_user()->id);
+        // One more cohort than fits on a page, so the "not shown" line is printed; the names sort after the
+        // first one, which stays on the page.
+        for ($i = 1; $i <= category_preview::PERPAGE; $i++) {
+            $this->create_cohort_at($context, sprintf('Zeta %03d', $i));
+        }
+        $this->assign_role('editingteacher', (int) $generator->create_user()->id, $context);
+        category_discoverability::set_state((int) $category->id, category_discoverability::STATE_UNLISTED);
+
+        // Real rows: the preview asks the publish capability in each one's own context.
+        $activations = [
+            'courses' => array_map(
+                fn() => (int) $generator->create_course(['category' => $category->id])->id,
+                [1, 2, 3]
+            ),
+            'categories' => [(int) $generator->create_category(['parent' => $category->id])->id],
+        ];
+        $page = new \moodle_page();
+        $page->set_url('/local/unlistedcourses/category.php', ['id' => $category->id]);
+        $page->set_context($context);
+        $data = (new category_preview($category, $context, $activations))->export_for_template($page->get_renderer('core'));
+        $this->assertTrue($data['relistwarning'], 'Precondition: the relist sentence is printed.');
+        $this->assertSame(1, $data['cohortsmore'], 'Precondition: the "not shown" sentence is printed.');
+        $html = $this->render($data);
+
+        $expected = [
+            'members' => get_string('preview_cohortmembers', 'local_unlistedcourses', 2),
+            'more' => get_string('preview_cohortsmore', 'local_unlistedcourses', 1),
+            'roleholders' => get_string('preview_roleholders', 'local_unlistedcourses', $data['roleholders']),
+            'visible' => get_string('preview_visible', 'local_unlistedcourses', $data['visiblecount']),
+            'relist' => get_string('preview_relist', 'local_unlistedcourses', (object) ['courses' => 3, 'categories' => 1]),
+        ];
+        $found = [];
+        preg_match_all('~<span class="badge bg-secondary text-dark">([^<]*)</span>~', $html, $found['members']);
+        preg_match_all('~<li class="text-muted">([^<]*)</li>~', $html, $found['more']);
+        preg_match_all('~<p class="mb-1">([^<]*)</p>~', $html, $found['roleholders']);
+        preg_match_all('~<p class="mb-2">([^<]*)</p>~', $html, $found['visible']);
+        preg_match_all('~<p class="mb-0">([^<]*)</p>~', $html, $found['relist']);
+        foreach ($expected as $key => $sentence) {
+            $this->assertContains(s($sentence), $found[$key][1], "The $key sentence is printed once, as the text of its element.");
+        }
+        // The cohort name in its plain spelling (format_string() strips the tag), escaped once by the double stash.
+        $plainname = format_string($name, true, ['context' => $context, 'escape' => false]);
+        $this->assertStringContainsString('<span>' . s($plainname) . '</span>', $html);
+        $this->assertStringContainsString('O&#039;Brien &quot;A&amp;B&quot;', $html);
+        $this->assertStringNotContainsString('&amp;amp;', $html);
+    }
+
+    /**
      * Render the preview template with a template context.
      *
      * @param array $data The template context, as export_for_template() builds it.
