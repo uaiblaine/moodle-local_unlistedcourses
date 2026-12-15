@@ -39,15 +39,19 @@
       publicancestorunlisted, and exports this one truthfully all the same.
     * cohortsviewable - bool, the viewer may read the cohort names of this category.
     * cohorts - array of the cohorts defined at this category, each carrying a name
-      string and a members int.
+      string, a members int and a memberslabel string (the sentence that states it).
     * hascohorts - bool, that array is not empty.
     * cohortsmore - int, how many further cohorts exist beyond the ones named.
+    * cohortsmorelabel - string, the sentence that says so.
     * cohortsurl - string, the cohort administration page of this category.
     * roleholders - int, people holding a role here or in a category above this one.
+    * roleholderslabel - string, the sentence that says so.
     * visiblecount - int, distinct people the category stays visible to, staff aside.
+    * visiblelabel - string, the sentence that says so.
     * nobodywarning - bool, unlisted and visible to nobody besides staff.
     * relistcourses - int, public courses below that listing this category again would make public.
     * relistcategories - int, public subcategories below that listing this category again would make public.
+    * relistlabel - string, the sentence that names both counts.
     * relistwarning - bool, unlisted, and listing it again would make at least one of them public.
     * relistblocked - bool, the viewer may not publish all of them, so may not list it again.
     * themewarning - bool, category themes are enabled on this site.
@@ -65,17 +69,21 @@
         "ancestorunlisted": true,
         "cohortsviewable": true,
         "cohorts": [
-            {"name": "Nursing 2026", "members": 42},
-            {"name": "Nursing 2027", "members": 17}
+            {"name": "Nursing 2026", "members": 42, "memberslabel": "Members: 42"},
+            {"name": "Nursing 2027", "members": 17, "memberslabel": "Members: 17"}
         ],
         "hascohorts": true,
         "cohortsmore": 3,
+        "cohortsmorelabel": "3 more not shown",
         "cohortsurl": "https://example.com/cohort/index.php?contextid=25",
         "roleholders": 4,
+        "roleholderslabel": "4 people hold a role in this category or in a category above it.",
         "visiblecount": 61,
+        "visiblelabel": "Besides staff, this category is visible to 61 people while it is unlisted.",
         "nobodywarning": false,
         "relistcourses": 3,
         "relistcategories": 1,
+        "relistlabel": "Listing this category again, or making it public, makes public in effect what is public below it and held back only by this category: it will be served to visitors who are not logged in. Public courses: 3. Public subcategories: 1.",
         "relistwarning": true,
         "relistblocked": true,
         "themewarning": true
@@ -102,10 +110,10 @@
             <p class="fw-bold mb-1">{{#str}}preview_cohorts, local_unlistedcourses{{/str}}</p>
             <ul class="list-unstyled mb-2">
                 {{#cohorts}}
-                    <li class="mb-1"><span>{{name}}</span> <span class="badge bg-secondary text-dark">{{#str}}preview_cohortmembers, local_unlistedcourses, {{members}}{{/str}}</span></li>
+                    <li class="mb-1"><span>{{name}}</span> <span class="badge bg-secondary text-dark">{{memberslabel}}</span></li>
                 {{/cohorts}}
                 {{#cohortsmore}}
-                    <li class="text-muted">{{#str}}preview_cohortsmore, local_unlistedcourses, {{cohortsmore}}{{/str}}</li>
+                    <li class="text-muted">{{cohortsmorelabel}}</li>
                 {{/cohortsmore}}
             </ul>
             <p class="mb-2"><a href="{{cohortsurl}}">{{#str}}preview_managecohorts, local_unlistedcourses{{/str}}</a></p>
@@ -117,14 +125,14 @@
     {{^cohortsviewable}}
         <p class="text-muted">{{#str}}preview_cohortsnoview, local_unlistedcourses{{/str}}</p>
     {{/cohortsviewable}}
-    <p class="mb-1">{{#str}}preview_roleholders, local_unlistedcourses, {{roleholders}}{{/str}}</p>
-    <p class="mb-2">{{#str}}preview_visible, local_unlistedcourses, {{visiblecount}}{{/str}}</p>
+    <p class="mb-1">{{roleholderslabel}}</p>
+    <p class="mb-2">{{visiblelabel}}</p>
     {{#nobodywarning}}
         <div class="alert alert-warning" role="alert">{{#str}}preview_visiblenone, local_unlistedcourses{{/str}}</div>
     {{/nobodywarning}}
     {{#relistwarning}}
         <div class="alert alert-warning" role="alert">
-            <p class="mb-0">{{#str}}preview_relist, local_unlistedcourses, { "courses": {{relistcourses}}, "categories": {{relistcategories}} }{{/str}}</p>
+            <p class="mb-0">{{relistlabel}}</p>
             {{#relistblocked}}
                 <p class="mb-0 mt-2">{{#str}}preview_relistblocked, local_unlistedcourses{{/str}}</p>
             {{/relistblocked}}
