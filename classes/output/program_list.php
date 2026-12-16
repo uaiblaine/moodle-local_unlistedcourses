@@ -61,7 +61,7 @@ final class program_list implements \core\output\renderable, \core\output\templa
             $context = \core\context::instance_by_id((int) $program['contextid'], IGNORE_MISSING)
                 ?: \core\context\system::instance();
             $programs[] = [
-                'name' => format_string($program['name'], true, ['context' => $context, 'escape' => false]),
+                'name' => \local_unlistedcourses\local\plaintext::format($program['name'], $context),
                 'url' => program_page::program_url((int) $program['programid'])->out(false),
                 'state' => self::state_line($program),
             ];
