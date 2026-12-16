@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+Version `2026100519`: cohort and program names are plain text on a site that has switched off "Remove HTML tags
+from all activity names" (`formatstringstriptags`), where `format_string()` returns HTML even with escaping off and
+"R&D" was drawn as "R&amp;D". They are formatted by the new `local\plaintext` helper, held by a test that scans the
+plugin. Nothing changes with the setting on. No database changes.
+
 Version `2026100518`: the figures the category preview states (members of a cohort, cohorts not shown, role
 holders, people who still see the category, and the courses and categories a relist would make public) are built
 by the preview's export and printed escaped once, not handed to the `{{#str}}` helper (D200, K41). No visible
