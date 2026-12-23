@@ -155,7 +155,8 @@ Two more answers about the current user and a course, for the theme and blocks t
   the per-course form answers blocked, never the reverse, and it never decides discoverability.
   For `enrol_conditional` it drops nothing: it asks the capability and evaluates the condition
   tree of each instance through the same rule as the per-course form, and so pays whatever those
-  conditions read, per instance.
+  conditions read, per instance. Nor for `enrol_apply`: where the viewer already applied to the course
+  through another method, the plugin itself says whether this one takes them.
   Both answer `opens` when the course is `blocked` only because a route's enrolment window has not
   opened yet: the earliest such start date, a timestamp, or null. A surface that says when
   enrolment opens prints this date and never works one out; the batch may leave it null where
@@ -515,11 +516,15 @@ logged-in browser session can call it), the mobile app, the Navigation block,
 `block_course_list`, Boost Union smart menus, the report builder's category entity and the
 course request page all name a category by their own route - and is written down, with what to
 do about each, in [the developer guide](docs/developer-guide.md#73-it-does-not-cover-every-surface).
-Two more name an unlisted **course** to people with no relationship with it: core's
+More of them name an unlisted **course** to people with no relationship with it: core's
 user profile page, whose "Course details" lists every course the user is enrolled in to anybody
 core lets view that profile (hiding *My courses* through the `hiddenuserfields` setting removes it,
-for listed courses too; a theme can cover the page instead), and the global search's course area,
-which asks only core's visibility of the course.
+for listed courses too; a theme can cover the page instead); three areas of the global search
+(courses, course custom fields and course teachers), which ask at most core's visibility of the
+course, once *Include all visible courses* or the wider *Searchable courses* is on (both are off by
+default); the courses linked to a competency, which a learning plan's "Find courses" and its web
+service list to every logged-in user; and a blog entry associated with a course, which shows the
+course's short name to everybody who may read it unless *Enable blog associations* is off.
 Unlisting is a listing rule, not a permission.
 
 ## Consequences worth knowing

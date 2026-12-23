@@ -318,7 +318,10 @@ before `mdl upgrade` (`php admin/cli/cfg.php --component=local_unlistedcourses -
 - **The next action has two implementations, and only one of them may decide
   discoverability.** `get_next_action()` asks each enrol plugin; `get_next_actions()` reads
   the same rules from at most four bulk statements and drops what SQL cannot read (the self
-  enrolment capability, autoenrol's rule), so it errs towards open by design. Wiring the batch
+  enrolment capability, autoenrol's rule), so it errs towards open by design. `enrol_apply`'s last
+  refusal (an application held through a method whose role decides applications) is not dropped: the
+  batch asks `allow_apply()` itself, only where the viewer holds another apply row in the course, and
+  never copies the rule, which reads role capabilities and recorded role assignments. Wiring the batch
   into `eligible()` or `filter_courses()` would name unlisted courses to people the plugins
   refuse. Its statement-count and parity tests are in `next_action_test`. **The opening date
   (`opens`) errs the other way, towards null**, because a card prints it as a promise: the batch
