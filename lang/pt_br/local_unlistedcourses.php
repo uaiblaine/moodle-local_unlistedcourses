@@ -46,6 +46,14 @@ $string['categorystate_help'] = 'Quem pode saber que esta categoria existe.
 * **Não listada**: a categoria só é nomeada a quem é membro de uma coorte definida nesta categoria, a quem tem um papel nesta categoria ou em uma categoria acima dela, e à equipe (gerentes e criadores de curso). Todas as demais pessoas deixam de ver a categoria, suas subcategorias e seus cursos no índice de cursos, na página inicial e nos resultados de busca; um curso dentro dela continua nas listagens de quem já está inscrito nele (inclusive com uma inscrição que começa em data futura), tem uma candidatura aguardando decisão ou na lista de espera, ou o leciona. Um curso público dentro de uma categoria não listada deixa de ser público, mas mantém o estado Público: volta a ser público assim que ele, ou uma subcategoria que o contém, é movido para uma categoria que não é não listada nem oculta, ou assim que esta categoria volta a ser listada, o que só um usuário autorizado a publicar esse curso pode fazer, mas não quando esta categoria é excluída com o conteúdo movido: isso o leva de volta a Listado. Confira a descobribilidade dos cursos e subcategorias daqui antes de movê-los para fora.
 * **Pública**: além de listada, a página da categoria pode ser lida por visitantes não autenticados. Dentro dela, só os cursos cujo próprio estado é Público são servidos a eles: um curso não listado continua oculto, e um curso listado não é oferecido a um visitante. Só um usuário autorizado a publicar categorias pode marcar ou desmarcar isto. Uma categoria oculta, uma categoria dentro de uma categoria oculta e uma categoria dentro de uma categoria não listada nunca são públicas, diga o que disser esta opção.
 
+**Quando usar cada uma**
+
+* Uma categoria que qualquer pessoa do site pode percorrer: Listada.
+* Uma categoria para um público específico, como um programa de treinamento interno ou os cursos de um parceiro: Não listada, com uma coorte desse público criada na categoria.
+* Um catálogo a ser divulgado fora do site, como cursos abertos: Pública, com os cursos a mostrar também marcados como Público.
+
+**Exemplo**: a categoria "Treinamento interno" é Não listada e tem a coorte "Equipe 2026". Os membros da coorte encontram a categoria e seus cursos no índice de cursos; um estudante que não é membro não encontra nem uma nem outros.
+
 Isto é uma regra de listagem, não uma permissão. Esconde a categoria das páginas que este site renderiza; serviços web, o aplicativo móvel, o bloco de Navegação e os menus inteligentes de lista de cursos continuam nomeando-a, e um link direto para um curso continua seguindo as regras do próprio curso. Coortes criadas no nível do site não contam, e a coorte à qual um método de inscrição restringe as inscrições também não: só uma coorte definida nesta categoria, ou um papel atribuído aqui, abre a categoria.';
 $string['categorystate_saved'] = 'Descobribilidade da categoria salva';
 $string['categorystate_stale'] = 'Nada foi salvo: o valor enviado não está entre as opções que esta categoria oferece agora, em geral porque alguém alterou a descobribilidade dela desde que a página foi exibida. Revise o estado atual e salve de novo.';
@@ -112,7 +120,15 @@ $string['state_help'] = 'Quem pode saber que este curso existe.
 
 * **Listado**: o curso aparece nas listagens e na página de inscrição como qualquer outro.
 * **Não listado**: o curso só é mostrado a quem está inscrito (inclusive com uma inscrição que começa em data futura), tem uma candidatura aguardando decisão ou na lista de espera, pode se inscrever agora, será inscrito ao concluir outro curso ou faz parte da equipe. Uma inscrição suspensa ou encerrada não conta. Continua visível para essas pessoas e funciona por link direto. Não é o mesmo que ocultar o curso, que o torna indisponível para todos.
-* **Público**: além de listado, a página de apresentação do curso pode ser lida por visitantes não autenticados, de modo que um link compartilhado mostra uma prévia em aplicativos de mensagem e redes sociais. Só um usuário autorizado a publicar cursos pode marcar ou desmarcar isto. Um curso oculto, ou dentro de uma categoria oculta, nunca é público, diga o que disser esta opção. Se o curso não tem página de apresentação configurada, esta opção não produz efeito visível até que tenha.';
+* **Público**: além de listado, a página de apresentação do curso pode ser lida por visitantes não autenticados, de modo que um link compartilhado mostra uma prévia em aplicativos de mensagem e redes sociais. Só um usuário autorizado a publicar cursos pode marcar ou desmarcar isto. Um curso oculto, ou dentro de uma categoria oculta, nunca é público, diga o que disser esta opção. Se o curso não tem página de apresentação configurada, esta opção não produz efeito visível até que tenha.
+
+**Quando usar cada uma**
+
+* Um curso que qualquer pessoa do site pode encontrar: Listado.
+* Um curso para um público específico, como um grupo piloto ou uma turma restrita a uma coorte: Não listado, com um método de inscrição que só admite esse público.
+* Um curso a ser divulgado fora do site, com um link que as pessoas abrem antes de ter uma conta: Público.
+
+**Exemplo**: um curso piloto é Não listado, e sua autoinscrição é restrita à coorte "Grupo piloto". Os membros da coorte o encontram nas listagens de cursos e podem se inscrever; os outros estudantes não o encontram.';
 $string['state_public'] = 'Público';
 $string['state_unlisted'] = 'Não listado';
 $string['statebusy'] = 'A descobribilidade não foi salva: outra pessoa estava alterando a descobribilidade deste curso ou desta categoria ao mesmo tempo. Tente de novo em instantes.';
