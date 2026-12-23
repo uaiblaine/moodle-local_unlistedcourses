@@ -46,6 +46,14 @@ $string['categorystate_help'] = 'Who may learn that this category exists.
 * **Unlisted**: the category is named only to members of a cohort defined at this category, to people holding a role in this category or in a category above it, and to staff (managers and course creators). Everyone else stops seeing the category, its subcategories and its courses in the course index, on the front page and in search results; a course inside it stays on the listings of the people already enrolled in it (including an enrolment that starts at a later date), awaiting a decision on an application or on its waiting list, or teaching it. A public course inside an unlisted category is no longer public, but it keeps its Public state: it is public again as soon as it, or a subcategory holding it, is moved to a category that is neither unlisted nor hidden, or as soon as this category is listed again, which only a user allowed to publish that course may do, but not when this category is deleted with its contents moved: that takes it back to listed. Check the discoverability of the courses and subcategories here before moving them out.
 * **Public**: in addition to being listed, the category\'s page can be read by visitors who are not logged in. Inside it, only the courses whose own state is Public are served to them: an unlisted course stays withheld, and a listed course is not offered to a visitor at all. Only a user allowed to publish categories can set or unset this. A hidden category, a category inside a hidden category, and a category inside an unlisted category are never public, whatever this says.
 
+**When to use each one**
+
+* A category anybody on the site may browse: Listed.
+* A category for one audience, such as an internal training programme or the courses of a partner: Unlisted, with a cohort of that audience created in the category.
+* A catalogue to be shared outside the site, such as open courses: Public, with the courses to show set to Public as well.
+
+**Example**: the category "Staff training" is Unlisted and holds the cohort "Staff 2026". Its members find the category and its courses in the course index; a learner who is not a member finds neither.
+
 This is a listing rule, not a permission. It hides the category from the pages this site renders; web services, the mobile app, the Navigation block and course-list smart menus still name it, and a direct link to a course keeps following the course\'s own rules. Cohorts created at the site level do not count, and neither does the cohort an enrolment method restricts enrolments to: only a cohort defined at this category, or a role assigned here, opens it.';
 $string['categorystate_saved'] = 'Category discoverability saved';
 $string['categorystate_stale'] = 'Nothing was saved: the value sent is not one of the choices this category offers now, usually because somebody changed its discoverability since the page was shown. Review the current state and save again.';
@@ -112,7 +120,15 @@ $string['state_help'] = 'Who may learn that this course exists.
 
 * **Listed**: the course appears in course listings and on the enrolment page like any other course.
 * **Unlisted**: the course is named only to people who are enrolled (including those whose enrolment starts at a later date), have an application awaiting a decision or on its waiting list, could enrol right now, will be enrolled once they complete another course, or are staff. A suspended enrolment, or one that has ended, does not count. It stays visible for them and keeps working through a direct link. This is not the same as hiding the course, which makes it unavailable to everyone.
-* **Public**: in addition to being listed, the course\'s landing page can be read by visitors who are not logged in, so a shared link shows a preview in messaging apps and social networks. Only a user allowed to publish courses can set or unset this. A hidden course, or a course inside a hidden category, is never public whatever this says. Where the course has no landing page configured, this setting has no visible effect until one is.';
+* **Public**: in addition to being listed, the course\'s landing page can be read by visitors who are not logged in, so a shared link shows a preview in messaging apps and social networks. Only a user allowed to publish courses can set or unset this. A hidden course, or a course inside a hidden category, is never public whatever this says. Where the course has no landing page configured, this setting has no visible effect until one is.
+
+**When to use each one**
+
+* A course for anybody on the site to find: Listed.
+* A course for one audience, such as a pilot group or a class restricted to a cohort: Unlisted, with an enrolment method that admits only that audience.
+* A course to announce outside the site, with a link people open before they have an account: Public.
+
+**Example**: a pilot course is Unlisted, and its self enrolment is restricted to the cohort "Pilot group". The members of the cohort find it in the course listings and can enrol; other learners do not find it.';
 $string['state_public'] = 'Public';
 $string['state_unlisted'] = 'Unlisted';
 $string['statebusy'] = 'The discoverability was not saved: somebody else was changing the discoverability of this course or category at the same time. Try again in a moment.';
