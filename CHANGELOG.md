@@ -6,6 +6,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+Version `2026100520`. No database changes.
+
+### Fixed
+
+- `access::get_next_actions()` no longer answers that a course is open, nor dates its opening, through an
+  `enrol_apply` method that refuses the viewer because they applied to the same course through a method whose
+  role decides applications. Where the viewer holds an application in the course, the batch asks the
+  plugin itself, as `get_next_action()` does; other courses cost no statement more.
+
+### Changed
+
+- The help texts of the course's and the category's discoverability say when to use each state, with an example.
+- The developer guide and the README name the other places where core still names an unlisted course to anybody
+  logged in: the global search's course custom field and course teacher areas (disabling the course area alone
+  leaves both), the courses linked to a competency, and blog entries associated with a course.
+
+### Added
+
+- Two tests that read the tree: every page, form and task of the plugin has its login and permission check stated and
+  found in the code, and every core search area is either documented as naming an unlisted course or known to ask
+  for access to the course.
+
 Version `2026100519`: cohort and program names are plain text on a site that has switched off "Remove HTML tags
 from all activity names" (`formatstringstriptags`), where `format_string()` returns HTML even with escaping off and
 "R&D" was drawn as "R&amp;D". They are formatted by the new `local\plaintext` helper, held by a test that scans the
