@@ -54,7 +54,7 @@ $string['categorystate_help'] = 'Quem pode saber que esta categoria existe.
 
 **Exemplo**: a categoria "Treinamento interno" é Não listada e tem a coorte "Equipe 2026". Os membros da coorte encontram a categoria e seus cursos no índice de cursos; um estudante que não é membro não encontra nem uma nem outros.
 
-Isto é uma regra de listagem, não uma permissão. Esconde a categoria das páginas que este site renderiza; serviços web, o aplicativo móvel, o bloco de Navegação e os menus inteligentes de lista de cursos continuam nomeando-a, e um link direto para um curso continua seguindo as regras do próprio curso. Coortes criadas no nível do site não contam, e a coorte à qual um método de inscrição restringe as inscrições também não: só uma coorte definida nesta categoria, ou um papel atribuído aqui, abre a categoria.';
+Isto é uma regra de listagem, não uma permissão, e só tem efeito onde o tema do site ou um plugin a consulta: com um tema que não a consulta, como o Boost, o índice de cursos e a busca do próprio Moodle continuam nomeando a categoria. Serviços web, o aplicativo móvel, o bloco de Navegação e os menus inteligentes de lista de cursos a nomeiam com qualquer tema, e um link direto para um curso continua seguindo as regras do próprio curso. Coortes criadas no nível do site não contam, e a coorte à qual um método de inscrição restringe as inscrições também não: só uma coorte definida nesta categoria, ou um papel atribuído aqui, abre a categoria.';
 $string['categorystate_saved'] = 'Descobribilidade da categoria salva';
 $string['categorystate_stale'] = 'Nada foi salvo: o valor enviado não está entre as opções que esta categoria oferece agora, em geral porque alguém alterou a descobribilidade dela desde que a página foi exibida. Revise o estado atual e salve de novo.';
 $string['datasource:categories'] = 'Categorias de curso e sua descobribilidade';
@@ -86,7 +86,7 @@ $string['preview_relistblocked'] = 'Você não pode voltar a listar esta categor
 $string['preview_roleholders'] = '{$a} pessoas têm um papel nesta categoria ou em uma categoria acima dela.';
 $string['preview_theme'] = 'Temas por categoria estão habilitados neste site (allowcategorythemes). Um tema definido nesta categoria tiraria as páginas dela do tema que a oculta.';
 $string['preview_visible'] = 'Além da equipe, esta categoria fica visível para {$a} pessoas enquanto não for listada.';
-$string['preview_visiblenone'] = 'Não listada e visível para ninguém além da equipe: nenhum membro de coorte e nenhum detentor de papel. Todos os demais usuários deixarão de ver esta categoria e seus cursos.';
+$string['preview_visiblenone'] = 'Não listada e visível para ninguém além da equipe: nenhum membro de coorte e nenhum detentor de papel. Todos os demais usuários deixarão de ver esta categoria e seus cursos onde o tema do site ou um plugin consultar esta opção.';
 $string['privacy:metadata:local_unlistedcourses_catstate'] = 'O estado de descobribilidade de cada categoria de curso que não está no estado padrão, e quem o alterou por último.';
 $string['privacy:metadata:local_unlistedcourses_catstate:categoryid'] = 'A categoria de curso à qual o estado pertence.';
 $string['privacy:metadata:local_unlistedcourses_catstate:state'] = 'O estado: listada, não listada ou pública.';
@@ -128,7 +128,9 @@ $string['state_help'] = 'Quem pode saber que este curso existe.
 * Um curso para um público específico, como um grupo piloto ou uma turma restrita a uma coorte: Não listado, com um método de inscrição que só admite esse público.
 * Um curso a ser divulgado fora do site, com um link que as pessoas abrem antes de ter uma conta: Público.
 
-**Exemplo**: um curso piloto é Não listado, e sua autoinscrição é restrita à coorte "Grupo piloto". Os membros da coorte o encontram nas listagens de cursos e podem se inscrever; os outros estudantes não o encontram.';
+**Exemplo**: um curso piloto é Não listado, e sua autoinscrição é restrita à coorte "Grupo piloto". Os membros da coorte o encontram nas listagens de cursos e podem se inscrever; os outros estudantes não o encontram.
+
+O estado Não listado só tem efeito onde o tema do site ou um plugin o consulta: com um tema que não o consulta, como o Boost, o índice de cursos e a busca do próprio Moodle continuam nomeando um curso não listado.';
 $string['state_public'] = 'Público';
 $string['state_unlisted'] = 'Não listado';
 $string['statebusy'] = 'A descobribilidade não foi salva: outra pessoa estava alterando a descobribilidade deste curso ou desta categoria ao mesmo tempo. Tente de novo em instantes.';
