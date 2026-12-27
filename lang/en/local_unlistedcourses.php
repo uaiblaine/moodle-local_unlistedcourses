@@ -54,7 +54,7 @@ $string['categorystate_help'] = 'Who may learn that this category exists.
 
 **Example**: the category "Staff training" is Unlisted and holds the cohort "Staff 2026". Its members find the category and its courses in the course index; a learner who is not a member finds neither.
 
-This is a listing rule, not a permission. It hides the category from the pages this site renders; web services, the mobile app, the Navigation block and course-list smart menus still name it, and a direct link to a course keeps following the course\'s own rules. Cohorts created at the site level do not count, and neither does the cohort an enrolment method restricts enrolments to: only a cohort defined at this category, or a role assigned here, opens it.';
+This is a listing rule, not a permission, and it acts only where the site\'s theme or a plugin asks for it: with a theme that does not, such as Boost, Moodle\'s own course index and search keep naming the category. Web services, the mobile app, the Navigation block and course-list smart menus name it under any theme, and a direct link to a course keeps following the course\'s own rules. Cohorts created at the site level do not count, and neither does the cohort an enrolment method restricts enrolments to: only a cohort defined at this category, or a role assigned here, opens it.';
 $string['categorystate_saved'] = 'Category discoverability saved';
 $string['categorystate_stale'] = 'Nothing was saved: the value sent is not one of the choices this category offers now, usually because somebody changed its discoverability since the page was shown. Review the current state and save again.';
 $string['datasource:categories'] = 'Course categories and their discoverability';
@@ -123,7 +123,9 @@ $string['state_help'] = 'Who may learn that this course exists.
 * A course for one audience, such as a pilot group or a class restricted to a cohort: Unlisted, with an enrolment method that admits only that audience.
 * A course to announce outside the site, with a link people open before they have an account: Public.
 
-**Example**: a pilot course is Unlisted, and its self enrolment is restricted to the cohort "Pilot group". The members of the cohort find it in the course listings and can enrol; other learners do not find it.';
+**Example**: a pilot course is Unlisted, and its self enrolment is restricted to the cohort "Pilot group". The members of the cohort find it in the course listings and can enrol; other learners do not find it.
+
+Unlisting acts only where the site\'s theme or a plugin asks for it: with a theme that does not, such as Boost, Moodle\'s own course index and search keep naming an unlisted course.';
 $string['state_public'] = 'Public';
 $string['state_unlisted'] = 'Unlisted';
 $string['statebusy'] = 'The discoverability was not saved: somebody else was changing the discoverability of this course or category at the same time. Try again in a moment.';

@@ -26,7 +26,8 @@ Version `2026042017`: the corrections of the 5.3 line up to 2026-12-25. No datab
 
 ### Changed
 
-- The help texts of the course's and the category's discoverability say when to use each state, with an example.
+- The help texts of the course's and the category's discoverability say when to use each state, with an example, and
+  that unlisting acts only where the site's theme or a plugin asks for it.
 - The developer guide and the README name the other places where core still names an unlisted course to anybody
   logged in, each one read in the code of Moodle 5.2: the global search's course custom field and course teacher
   areas (disabling the course area alone leaves both), the courses linked to a competency, blog entries associated
@@ -38,7 +39,7 @@ Version `2026042017`: the corrections of the 5.3 line up to 2026-12-25. No datab
 ### Added
 
 - Tests that read the tree: every page, form and task of the plugin has its login and permission check stated and
-  found in the code, every core search area is either documented as naming an unlisted course or known to ask for
+  found in the code, or the reason it needs none, every core search area is either documented as naming an unlisted course or known to ask for
   access to the course, no template hands a variable to the string helper, and no name is formatted without
   escaping outside the plain text helper.
 

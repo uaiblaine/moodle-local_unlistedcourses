@@ -89,7 +89,7 @@ the fork. Both were checked on Moodle 5.2 by running this plugin's tests against
 
 | Method | Keeps an unlisted course discoverable to | With the upstream release | Only with the fork |
 |---|---|---|---|
-| Course enrol confirmation (`enrol_apply`): [upstream](https://github.com/emeneo/moodle-enrol_apply), [fork](https://github.com/uaiblaine/moodle-enrol_apply/tree/frozen/moodle-501-502) | Whoever may apply now, and an applicant whose application awaits a decision or is on the waiting list. | Applying: the instance takes new applications and the applicant limit is not reached, counting every application. An application awaiting a decision or on the waiting list keeps the course only while the end date the upstream release stamps on it when it is made (the moment of the application plus the enrolment duration) is ahead, so on an instance without an enrolment duration the course disappears for the applicant as soon as they apply. | The cohort restriction and the enrolment window, so the course is not named to somebody the method refuses; the applicant limit counted as the method counts it (`is_full()`, ended rows left out); an application that keeps the course until it is decided, because the fork starts the enrolment duration on approval. |
+| Course enrol confirmation (`enrol_apply`): [upstream](https://github.com/emeneo/moodle-enrol_apply), [fork](https://github.com/uaiblaine/moodle-enrol_apply/tree/frozen/moodle-501-502) | Whoever may apply now, and an applicant whose application awaits a decision or is on the waiting list. | Applying: the instance takes new applications and the applicant limit is not reached, counting every application. An application awaiting a decision or on the waiting list keeps the course only while the end date the upstream release stamps on it when it is made (the moment of the application plus the enrolment duration) is ahead, so on an instance without an enrolment duration the course disappears for the applicant as soon as they apply. | The cohort restriction and the enrolment window, so the course is not named to somebody the method refuses; the applicant limit counted as the method counts it (`is_full()`, ended rows left out); an application that keeps the course until it is decided, because the fork starts the enrolment duration on approval; the refusal of somebody who already applied to the course through another method whose role decides applications. |
 | Auto enrol (`enrol_autoenrol`): [upstream](https://github.com/bobopinna/moodle-enrol_autoenrol) | Whoever the method would enrol: its own `enrol_allowed()`. | Everything. | Nothing: the upstream release is enough. |
 | Course completed enrolment (`enrol_coursecompleted`): [upstream](https://github.com/ewallah/moodle-enrol_coursecompleted) | A learner actively enrolled in the course the instance names, who will be enrolled here once they complete it, while the instance's enrolment window is open and they hold no enrolment on it. | Everything. | No fork. |
 
@@ -157,7 +157,7 @@ Two more answers about the current user and a course, for the theme and blocks t
   read (the self enrolment capability and `enrol_autoenrol`'s rule), so it may answer open where
   the per-course form answers blocked, never the reverse, and it never decides discoverability.
   For `enrol_apply` it drops nothing: where the viewer already applied to the course through another
-  method, the plugin itself says whether this one takes them.
+  method, the plugin itself says whether this one takes them, for the few statements it reads.
   Both answer `opens` when the course is `blocked` only because a route's enrolment window has not
   opened yet: the earliest such start date, a timestamp, or null. A surface that says when
   enrolment opens prints this date and never works one out; the batch may leave it null where
@@ -502,8 +502,8 @@ core lets view that profile (hiding *My courses* through the `hiddenuserfields` 
 for listed courses too; a theme can cover the page instead), and two user web services that return
 the same list; three areas of the global search
 (courses, course custom fields and course teachers), which ask at most core's visibility of the
-course, once *Include all visible courses* or the wider *Searchable courses* is on (both are off by
-default); the courses linked to a competency, which a learning plan's "Find courses" and its web
+course, once *Include all visible courses* is on or *Searchable courses* is set to all the courses the
+user can access (both are off by default); the courses linked to a competency, which a learning plan's "Find courses" and its web
 service list to every logged-in user; and a blog entry associated with a course, which shows the
 course's short name to everybody who may read it unless *Enable blog associations* is off.
 Unlisting is a listing rule, not a permission.
