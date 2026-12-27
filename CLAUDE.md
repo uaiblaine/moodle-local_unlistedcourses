@@ -357,7 +357,7 @@ before `mdl upgrade` (`php admin/cli/cfg.php --component=local_unlistedcourses -
 - **`enrol_apply` is absent from a fresh test site's `enrol_plugins_enabled`** —
   `add_apply_enrol()` in `access_test` enables it first.
 - **Run the mutation sweep, not just the suite.** `mutations/gates.conf` holds two hundred and
-  fourteen guards, and each must redden a test; the relist check, its prediction, preview, form and
+  twenty-four guards, and each must redden a test; the relist check, its prediction, preview, form and
   site-wide lock have their own spec, `mutations/category_relist.conf` (twenty-five), swept with
   `--fast` on both database families. The apply, autoenrol and coursecompleted gates
   are held by `mdl ci` and `mdl mutate --fast` through `.mdl-ci.yml` (export-ignored, never read
@@ -470,8 +470,8 @@ Pull request reviews by MDL Shield are **manual only**. Comment `!mdlshield revi
 new since the last review) or `!mdlshield review full` (the whole pull request) on a pull
 request; the commands work for the repository owner and the `trusted_users` of
 `.mdlshield/config.yml`, and a forced command ignores the filters and a draft's silence.
-Nothing runs on its own because `include.branches` is an empty list, which MDL Shield reads
-as a rule that matches no branch.
+Nothing runs on its own because `include.branches` names a branch no pull request targets (a
+non-empty include list is a requirement; an empty one was measured not to stop automatic reviews).
 
 - `.mdlshield/config.yml` and `.mdlshield/context.md` are read **from the default branch
   only** (`main`), so a pull request cannot change the rules that judge it, and the pull

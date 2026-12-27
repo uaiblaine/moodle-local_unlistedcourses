@@ -50,10 +50,11 @@ final class every_door_test extends \basic_testcase {
         'category.php' => [
             '/require_login\(\)/',
             '/category_access::require_discoverable\(\$id, category_discoverability::CAPABILITY_MANAGE\)/',
+            '/set_heading\(\$category->get_formatted_name\(\)\)/', // Names the category.
             '/require_capability\(category_discoverability::CAPABILITY_MANAGE, \$context\)/',
             '/categorystate::save\(/',
         ],
-        'lib.php' => ['/has_capability\(category_discoverability::CAPABILITY_MANAGE, \$context\)/'],
+        'lib.php' => ['/has_capability\(category_discoverability::CAPABILITY_MANAGE, \$context\)/', '/->add\(/'],
         // Answers about the viewer's own programs only, so it asks for a login and no capability.
         'program.php' => ['/require_login\(null, false\)/', '/isguestuser\(\)/', '/program_page::outcome\(/'],
         'settings.php' => ['/if \(\$hassiteconfig\)/', '/\'moodle\/site:config\'/'],
