@@ -765,6 +765,10 @@ final class next_action_test extends \advanced_testcase {
             ) {
                 $apply($c, $deciding, 0, ['enrolstartdate' => $tomorrow]);
             });
+            // The method that decides takes them: its role is read from the instance the batch hands the plugin.
+            $make('apply to decide beside an application to decide', $open(['apply']), function ($c) use ($apply, $deciding) {
+                $apply($c, $deciding, 0, ['roleid' => $deciding]);
+            });
             $make('apply beside an ended application to decide', $open(['apply']), function ($c) use ($apply, $deciding, $now) {
                 $apply($c, $deciding, $now - DAYSECS);
             });

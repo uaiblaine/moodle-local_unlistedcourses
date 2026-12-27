@@ -324,8 +324,8 @@ before `mdl upgrade` (`php admin/cli/cfg.php --component=local_unlistedcourses -
   may not publish is refused.
 - **`enrol_apply` is absent from a fresh test site's `enrol_plugins_enabled`** —
   `add_apply_enrol()` in `access_test` enables it first.
-- **Run the mutation sweep, not just the suite.** `mutations/gates.conf` holds one hundred and
-  ninety-four guards, and each must redden a test; the relist check, its prediction, preview, form and
+- **Run the mutation sweep, not just the suite.** `mutations/gates.conf` holds two hundred
+  guards, and each must redden a test; the relist check, its prediction, preview, form and
   site-wide lock have their own spec, `mutations/category_relist.conf` (twenty-five), swept with
   `--fast` on both database families. The apply, autoenrol and coursecompleted gates
   are held by `mdl ci` and `mdl mutate --fast` through `.mdl-ci.yml` (export-ignored, never read

@@ -1338,7 +1338,8 @@ class access {
      * what each plugin's rule reads from the instance and from at most four bulk statements, all
      * array-returning, so the count is the same on PostgreSQL and MariaDB:
      *
-     * 1. the enabled instances of the enabled plugins this class has a rule for, in these courses;
+     * 1. the enabled instances of the enabled plugins this class has a rule for, in these courses,
+     *    whole rows, because enrol_apply's allow_apply() receives the instance;
      * 2. every row the viewer holds, driven by their user id alone (the own-row tests, autoenrol's
      *    "already enrolled" test and the course completed prerequisite all read from it);
      * 3. the viewer's cohorts, only when an instance restricts by one;
@@ -1400,7 +1401,8 @@ class access {
         }
 
         /* 1. The enabled instances, in each course's own order of methods. A course's instances
-           all come from the chunk it is in, so each course keeps that order whatever the chunks. */
+           all come from the chunk it is in, so each course keeps that order whatever the chunks.
+           The whole row: allow_apply() is handed it and reads fields no rule here does, the method's role among them. */
         [$pluginsql, $pluginparams] = $DB->get_in_or_equal(array_keys($plugins), SQL_PARAMS_NAMED, 'plg');
         $ctxfields = \core\context_helper::get_preload_record_columns_sql('ctx');
         $instances = id_chunks::read(
@@ -1408,9 +1410,7 @@ class access {
             function (array $chunk) use ($DB, $pluginsql, $pluginparams, $ctxfields): array {
                 [$coursesql, $courseparams] = $DB->get_in_or_equal($chunk, SQL_PARAMS_NAMED, 'crs');
                 return $DB->get_records_sql(
-                    "SELECT e.id, e.courseid, e.enrol, e.enrolstartdate, e.enrolenddate, e.password, e.cost,
-                            e.customint1, e.customint3, e.customint4, e.customint5, e.customint6, e.customint8,
-                            e.customtext2, {$ctxfields}
+                    "SELECT e.*, {$ctxfields}
                        FROM {enrol} e
                   LEFT JOIN {context} ctx ON ctx.instanceid = e.courseid AND ctx.contextlevel = :courselevel
                       WHERE e.courseid {$coursesql} AND e.status = :enabled AND e.enrol {$pluginsql}
