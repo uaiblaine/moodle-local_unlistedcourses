@@ -28,11 +28,12 @@ Version `2026042017`: the corrections of the 5.3 line up to 2026-12-25. No datab
 
 - The help texts of the course's and the category's discoverability say when to use each state, with an example, and
   that unlisting acts only where the site's theme or a plugin asks for it.
-- The developer guide and the README name the other places where core still names an unlisted course to anybody
-  logged in, each one read in the code of Moodle 5.2: the global search's course custom field and course teacher
-  areas (disabling the course area alone leaves both), the courses linked to a competency, blog entries associated
-  with a course, the user, enrolment and assignment web services that return a user's courses, course badges and the
-  badges earned by completing courses, and a course that another one requires for its completion.
+- The developer guide and the README name the other places where core still names an unlisted course to people
+  with no relationship with it, each one read in the code of Moodle 5.2: the global search's course custom field and
+  course teacher areas (disabling the course area alone leaves both), the courses linked to a competency, blog
+  entries associated with a course, the user, enrolment and assignment web services that return a user's courses,
+  course badges and the badges earned by completing courses, and a course that another one requires for its
+  completion.
 - The README says that on Moodle 5.2 core's own listings keep naming an unlisted course unless the site's theme asks
   this plugin, and that programs (`enrol_muprog`) and `enrol_conditional` are supported on the Moodle 5.3 branch only.
 
