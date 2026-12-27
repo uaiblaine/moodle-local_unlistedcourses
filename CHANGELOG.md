@@ -19,7 +19,8 @@ no change of behaviour and no database changes.
   the badges earned by completing courses, a course that another one requires for its completion, and the course list
   block on a site with one top category. They also say which two web services do not, and that hiding *My courses*
   still leaves the list to whoever may see hidden user details.
-- They say that `access::get_next_actions()` costs four statements plus what `enrol_conditional` and `enrol_apply` read.
+- They say that `access::get_next_actions()` costs at most four statements plus what `enrol_conditional` and
+  `enrol_apply` read.
 
 ### Added
 
