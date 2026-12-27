@@ -132,7 +132,7 @@ class category_preview implements \renderable, \templatable {
                 $members = (int) ($counts[(int) $cohort->id] ?? 0);
                 $cohorts[] = [
                     // Plain spelling: the template puts the name in a double stash.
-                    'name' => format_string($cohort->name, true, ['context' => $this->context, 'escape' => false]),
+                    'name' => \local_unlistedcourses\local\plaintext::format($cohort->name, $this->context),
                     'members' => $members,
                     'memberslabel' => get_string('preview_cohortmembers', 'local_unlistedcourses', $members),
                 ];
