@@ -1651,7 +1651,7 @@ class access {
      * array-returning, so the count is the same on PostgreSQL and MariaDB:
      *
      * 1. the enabled instances of the enabled plugins this class has a rule for, in these courses,
-     *    whole rows, because enrol_conditional's conditions receive the instance;
+     *    whole rows, because enrol_conditional's conditions and enrol_apply's allow_apply() receive the instance;
      * 2. every row the viewer holds, driven by their user id alone (the own-row tests, autoenrol's
      *    "already enrolled" test and the course completed prerequisite all read from it);
      * 3. the viewer's cohorts, only when an instance restricts by one;
@@ -1723,7 +1723,8 @@ class access {
 
         /* 1. The enabled instances, in each course's own order of methods. A course's instances
            all come from the chunk it is in, so each course keeps that order whatever the chunks.
-           The whole row: enrol_conditional's engine hands it to every condition, which may read any field. */
+           The whole row: enrol_conditional's engine hands it to every condition, which may read any field, and
+           enrol_apply's allow_apply() reads fields no rule here does, the method's role among them. */
         [$pluginsql, $pluginparams] = $DB->get_in_or_equal(array_keys($plugins), SQL_PARAMS_NAMED, 'plg');
         $ctxfields = \core\context_helper::get_preload_record_columns_sql('ctx');
         $instances = id_chunks::read(
