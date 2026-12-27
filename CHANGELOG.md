@@ -6,6 +6,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+Version `2026100521`: what the backport to Moodle 5.2 found that this line lacked. Texts, documentation and tests only;
+no change of behaviour and no database changes.
+
+### Changed
+
+- The help texts of the course's and the category's discoverability, the preview's warning about a category nobody
+  would see, and the registry listing say that unlisting acts only where the site's theme or a plugin asks for it:
+  under a theme that does not, such as Boost, Moodle's own course index and search keep naming the course or category.
+- The developer guide and the README name more places where core still names an unlisted course, each one read in the
+  code of Moodle 5.3: the user, enrolment and assignment web services that return a user's courses, course badges and
+  the badges earned by completing courses, a course that another one requires for its completion, and the course list
+  block on a site with one top category. They also say which two web services do not, and that hiding *My courses*
+  still leaves the list to whoever may see hidden user details.
+- They say that `access::get_next_actions()` costs four statements plus what `enrol_conditional` and `enrol_apply` read.
+
+### Added
+
+- Tests: the batch hands `enrol_apply` the whole instance row; a listing pays nothing for an enrolment window that has
+  not opened, measured with a paid method, since the earlier measure passed with its guard removed; the category page
+  checks before it names the category and the menu entry is added after its check; and the scan of string helpers in
+  templates reads the spelling with spaces inside the tag.
+
 Version `2026100520`. No database changes.
 
 ### Fixed
