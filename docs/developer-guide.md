@@ -630,7 +630,7 @@ here.
 
 ```php
 access::get_next_action(int $courseid): array;          // Asks each enrol plugin; memoised per viewer.
-access::get_next_actions(array $courseids): array;      // A page of courses in at most four statements (up to 20,000 ids).
+access::get_next_actions(array $courseids): array;      // A page of courses (up to 20,000 ids) in at most four statements, enrol_apply aside (2.6.3).
 ```
 
 What `$USER` may do now to join the course, **independent of the relationship**: a viewer who is

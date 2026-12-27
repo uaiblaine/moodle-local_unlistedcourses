@@ -153,7 +153,7 @@ Two more answers about the current user and a course, for the theme and blocks t
   prerequisite), `blocked` with the most useful reason (`window`, `full`, `cohort`, `own_row`,
   `off`), or `none`. Every value is a public constant of `access`. It asks each method its own
   question, with statements per instance. `get_next_actions(array $courseids)` answers a page of
-  courses in at most four statements, whatever the page holds: it drops the two checks SQL cannot
+  courses in at most four statements, whatever the page holds (`enrol_apply` aside, below): it drops the two checks SQL cannot
   read (the self enrolment capability and `enrol_autoenrol`'s rule), so it may answer open where
   the per-course form answers blocked, never the reverse, and it never decides discoverability.
   For `enrol_apply` it drops nothing: where the viewer already applied to the course through another

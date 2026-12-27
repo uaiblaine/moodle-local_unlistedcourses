@@ -39,9 +39,9 @@ Version `2026042017`: the corrections of the 5.3 line up to 2026-12-25. No datab
 ### Added
 
 - Tests that read the tree: every page, form and task of the plugin has its login and permission check stated and
-  found in the code, or the reason it needs none, every core search area is either documented as naming an unlisted course or known to ask for
-  access to the course, no template hands a variable to the string helper, and no name is formatted without
-  escaping outside the plain text helper.
+  found in the code, or the reason it needs none; every core search area is either documented as naming an unlisted
+  course or known to ask for access to the course; no template hands a variable to the string helper; and no name
+  is formatted without escaping outside the plain text helper.
 
 Version `2026042016`: the fixes of the 2026-12-04 external audit and of its re-audit of 2026-12-05.
 No database changes.
