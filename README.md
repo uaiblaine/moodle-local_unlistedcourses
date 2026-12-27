@@ -89,12 +89,15 @@ the fork. Both were checked on Moodle 5.2 by running this plugin's tests against
 
 | Method | Keeps an unlisted course discoverable to | With the upstream release | Only with the fork |
 |---|---|---|---|
-| Course enrol confirmation (`enrol_apply`): [upstream](https://github.com/emeneo/moodle-enrol_apply), [fork](https://github.com/uaiblaine/moodle-enrol_apply/tree/frozen/moodle-501-502) | Whoever may apply now, and an applicant whose application awaits a decision or is on the waiting list. | Applying: the instance takes new applications and the applicant limit is not reached, counting every application. An application awaiting a decision or on the waiting list keeps the course only while the end date the upstream release stamps on it when it is made (the moment of the application plus the enrolment duration) is ahead, so on an instance without an enrolment duration the course disappears for the applicant as soon as they apply. | The cohort restriction and the enrolment window, so the course is not named to somebody the method refuses; the applicant limit counted as the method counts it (`is_full()`, ended rows left out); an application that keeps the course until it is decided, because the fork starts the enrolment duration on approval. |
+| Course enrol confirmation (`enrol_apply`): [upstream](https://github.com/emeneo/moodle-enrol_apply), [fork](https://github.com/uaiblaine/moodle-enrol_apply/tree/frozen/moodle-501-502) | Whoever may apply now, and an applicant whose application awaits a decision or is on the waiting list. | Applying: the instance takes new applications and the applicant limit is not reached, counting every application. An application awaiting a decision or on the waiting list keeps the course only while the end date the upstream release stamps on it when it is made (the moment of the application plus the enrolment duration) is ahead, so on an instance without an enrolment duration the course disappears for the applicant as soon as they apply. | The cohort restriction and the enrolment window, so the course is not named to somebody the method refuses; the applicant limit counted as the method counts it (`is_full()`, ended rows left out); an application that keeps the course until it is decided, because the fork starts the enrolment duration on approval; the refusal of somebody who already applied to the course through another method whose role decides applications. |
 | Auto enrol (`enrol_autoenrol`): [upstream](https://github.com/bobopinna/moodle-enrol_autoenrol) | Whoever the method would enrol: its own `enrol_allowed()`. | Everything. | Nothing: the upstream release is enough. |
 | Course completed enrolment (`enrol_coursecompleted`): [upstream](https://github.com/ewallah/moodle-enrol_coursecompleted) | A learner actively enrolled in the course the instance names, who will be enrolled here once they complete it, while the instance's enrolment window is open and they hold no enrolment on it. | Everything. | No fork. |
 
 Conditional self enrolment (`enrol_conditional`) supports Moodle 5.3 only, and so does this
-plugin's support for it: see the `main` branch.
+plugin's support for it: see the `main` branch. So does its support for programs (`enrol_muprog` with
+`tool_muprog`): on this branch, the suspended enrolment of a learner whose program has not opened the
+course yet keeps nothing by itself, so an unlisted course reaches their listings when the program opens
+it.
 
 A method that is not installed, or an `enrol_apply` or `enrol_autoenrol` build without the method
 the plugin calls (`allow_apply()`, `enrol_allowed()`), offers nothing beyond its enrolments: an unlisted course is then not named
@@ -150,9 +153,11 @@ Two more answers about the current user and a course, for the theme and blocks t
   prerequisite), `blocked` with the most useful reason (`window`, `full`, `cohort`, `own_row`,
   `off`), or `none`. Every value is a public constant of `access`. It asks each method its own
   question, with statements per instance. `get_next_actions(array $courseids)` answers a page of
-  courses in at most four statements, whatever the page holds: it drops the two checks SQL cannot
+  courses in at most four statements, whatever the page holds (`enrol_apply` aside, below): it drops the two checks SQL cannot
   read (the self enrolment capability and `enrol_autoenrol`'s rule), so it may answer open where
   the per-course form answers blocked, never the reverse, and it never decides discoverability.
+  For `enrol_apply` it drops nothing: where the viewer already applied to the course through another
+  method, the plugin itself says whether this one takes them, for the few statements it reads.
   Both answer `opens` when the course is `blocked` only because a route's enrolment window has not
   opened yet: the earliest such start date, a timestamp, or null. A surface that says when
   enrolment opens prints this date and never works one out; the batch may leave it null where
@@ -466,8 +471,13 @@ was hidden. The plugin watches the first two only.
 `db/renderers.php` through which a plugin could substitute one. The course and category
 listings, the gating of the enrolment and course info pages, and any public landing page served
 to visitors who are not logged in belong to the site's theme, which consumes these predicates.
-`theme_dimensions`, a Boost Union child
-theme for Moodle 5.3, is the reference implementation.
+`theme_dimensions`, a Boost Union child theme for Moodle 5.3, is the reference implementation.
+
+That theme does not run on Moodle 5.2. On this branch, then, core's own course and category
+listings keep naming an unlisted course or category unless the theme the site uses asks this
+plugin, as [the developer guide](docs/developer-guide.md) shows a theme how to do. A plugin that
+asks it applies the state on its own pages only, as `local_dimensions` does for the categories it
+lists.
 
 **`access` is current-user only.** `can_self_enrol()` and `allow_apply()` both read `$USER`
 rather than taking a user id, so answering for an arbitrary user would mean reimplementing
@@ -486,11 +496,16 @@ logged-in browser session can call it), the mobile app, the Navigation block,
 `block_course_list`, Boost Union smart menus, the report builder's category entity and the
 course request page all name a category by their own route - and is written down, with what to
 do about each, in [the developer guide](docs/developer-guide.md#73-it-does-not-cover-every-surface).
-Two more name an unlisted **course** to people with no relationship with it: core's
+More of them name an unlisted **course** to people with no relationship with it: core's
 user profile page, whose "Course details" lists every course the user is enrolled in to anybody
 core lets view that profile (hiding *My courses* through the `hiddenuserfields` setting removes it,
-for listed courses too; a theme can cover the page instead), and the global search's course area,
-which asks only core's visibility of the course.
+for listed courses too; a theme can cover the page instead), and two user web services that return
+the same list; three areas of the global search
+(courses, course custom fields and course teachers), which ask at most core's visibility of the
+course, once *Include all visible courses* is on or *Searchable courses* is set to all the courses the
+user can access (both are off by default); the courses linked to a competency, which a learning plan's "Find courses" and its web
+service list to every logged-in user; and a blog entry associated with a course, which shows the
+course's short name to everybody who may read it unless *Enable blog associations* is off.
 Unlisting is a listing rule, not a permission.
 
 ## Consequences worth knowing
@@ -597,7 +612,7 @@ as a side effect of somebody leaving the site.
 
 ## Requirements
 
-Moodle 5.2 on this branch (`MOODLE_502_STABLE`, release `v5.2-r5`). Moodle 5.3 is served by `main`,
+Moodle 5.2 on this branch (`MOODLE_502_STABLE`, release `v5.2.0.6`). Moodle 5.3 is served by `main`,
 identical to `MOODLE_503_STABLE`, release `v5.3-r5`. Moodle 4.5 and 5.1 are not supported.
 
 ## Installation

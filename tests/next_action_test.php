@@ -739,6 +739,42 @@ final class next_action_test extends \advanced_testcase {
             $make('apply new applications off', $blocked(access::BLOCKED_OFF), function ($c) {
                 $this->add_instance($c, 'apply', ['customint6' => 0]);
             });
+            // A learner method refuses whoever applied to the course through a method whose role decides applications.
+            $deciding = (int) $DB->get_field('role', 'id', ['shortname' => 'editingteacher']);
+            $apply = function ($c, int $roleid, int $timeend, array $fields = []) use ($viewer): \stdClass {
+                $held = $this->add_instance($c, 'apply', ['customint6' => 1] + ($roleid ? ['roleid' => $roleid] : []));
+                $this->add_row((int) $held->id, (int) $viewer->id, ENROL_USER_SUSPENDED, 0, $timeend);
+                return $this->add_instance($c, 'apply', ['customint6' => 1] + $fields);
+            };
+            $ownrow = $blocked(access::BLOCKED_OWN_ROW);
+            $make('apply beside an application to decide', $ownrow, function ($c) use ($apply, $deciding) {
+                $apply($c, $deciding, 0);
+            });
+            $make('apply full beside an application to decide', $ownrow, function ($c) use (
+                $apply,
+                $deciding,
+                $other
+            ) {
+                $instance = $apply($c, $deciding, 0, ['customint3' => 1]);
+                $this->add_row((int) $instance->id, (int) $other->id, ENROL_USER_SUSPENDED);
+            });
+            $make('apply window not open yet beside an application to decide', $window, function ($c) use (
+                $apply,
+                $deciding,
+                $tomorrow
+            ) {
+                $apply($c, $deciding, 0, ['enrolstartdate' => $tomorrow]);
+            });
+            // The method that decides takes them: its role is read from the instance the batch hands the plugin.
+            $make('apply to decide beside an application to decide', $open(['apply']), function ($c) use ($apply, $deciding) {
+                $apply($c, $deciding, 0, ['roleid' => $deciding]);
+            });
+            $make('apply beside an ended application to decide', $open(['apply']), function ($c) use ($apply, $deciding, $now) {
+                $apply($c, $deciding, $now - DAYSECS);
+            });
+            $make('apply beside an application as a learner', $open(['apply']), function ($c) use ($apply) {
+                $apply($c, 0, 0);
+            });
         }
         if (is_callable([enrol_get_plugin('autoenrol'), 'enrol_allowed'])) {
             $make('autoenrol open', $open(['autoenrol']), function ($c) {
@@ -943,6 +979,55 @@ final class next_action_test extends \advanced_testcase {
     }
 
     /**
+     * The batch asks enrol_apply itself only about the other methods of a course the viewer applied to.
+     *
+     * Its last refusal, an application held through a method whose role decides applications, needs the
+     * plugin. A page of forty courses with an apply method costs what two cost while the viewer applied
+     * to none of them; the course they did apply to is the control, refused as the per-course path refuses.
+     *
+     * @return void
+     */
+    public function test_the_batch_asks_enrol_apply_only_where_the_viewer_applied(): void {
+        global $DB;
+
+        if (!is_callable([enrol_get_plugin('apply'), 'allow_apply'])) {
+            $this->markTestSkipped('Needs enrol_apply.');
+        }
+        $generator = $this->getDataGenerator();
+        $viewer = $generator->create_user();
+        $seed = function (int $count) use ($generator): array {
+            $ids = [];
+            for ($i = 0; $i < $count; $i++) {
+                $course = $generator->create_course();
+                $this->add_instance($course, 'apply', ['customint6' => 1]);
+                $ids[] = (int) $course->id;
+            }
+            return $ids;
+        };
+        $small = $seed(2);
+        $large = $seed(40);
+        $applied = $generator->create_course();
+        $deciding = (int) $DB->get_field('role', 'id', ['shortname' => 'editingteacher']);
+        $held = $this->add_instance($applied, 'apply', ['customint6' => 1, 'roleid' => $deciding]);
+        $this->add_row((int) $held->id, (int) $viewer->id, ENROL_USER_SUSPENDED);
+        $this->add_instance($applied, 'apply', ['customint6' => 1]);
+
+        $this->become($viewer);
+        access::get_next_actions($small);
+        access::get_next_actions($large);
+        $smallreads = $this->reads(fn() => access::get_next_actions($small));
+        $largereads = $this->reads(function () use ($large) {
+            $this->assertSame(access::NEXT_OPEN, access::get_next_actions($large)[$large[39]]['type']);
+        });
+        $this->assertSame($smallreads, $largereads, "{$smallreads} reads for two courses, {$largereads} for forty.");
+        $this->assertSame(2, $largereads, 'The instances and the viewer\'s rows.');
+
+        $answer = access::get_next_actions([(int) $applied->id])[(int) $applied->id];
+        $this->assertSame(access::NEXT_BLOCKED, $answer['type'], 'Control: where they applied, the plugin is asked.');
+        $this->assertSame(access::get_next_action((int) $applied->id), $answer);
+    }
+
+    /**
      * The batch dates the opening of forty courses for the statements it pays for two.
      *
      * Each course holds a self instance whose window opens at the same explicit time, and nothing
@@ -1085,8 +1170,12 @@ final class next_action_test extends \advanced_testcase {
      * A listing probes unlisted courses nobody is related to, and every one of them is refused by
      * something; the reason is the next action's business, not the listing's. A self instance
      * whose window is shut is refused by enrol_self without a statement, so the course costs the
-     * listing exactly what a course with no route at all costs - the opening date, which asks the
-     * plugin again, included. The next action of the same course does explain it, and dates it.
+     * listing exactly what a course with no route at all costs. The next action of the same course
+     * does explain it, and dates it.
+     *
+     * The opening date is worked out by asking the method again, which costs nothing for enrol_self
+     * once the listing has read for it. A paid method reads the viewer's own row every time it is
+     * asked, so a window still ahead against one already over is the pair that shows a second question.
      *
      * @return void
      */
@@ -1097,7 +1186,12 @@ final class next_action_test extends \advanced_testcase {
         $this->add_instance($shut, 'self', ['customint6' => 1, 'enrolstartdate' => $opens]);
         $bare = $generator->create_course();
         $warm = $generator->create_course();
-        foreach ([$shut, $bare, $warm] as $course) {
+        $paid = ['cost' => 10, 'currency' => 'USD'];
+        $ahead = $generator->create_course();
+        $this->add_instance($ahead, 'fee', $paid + ['enrolstartdate' => $opens]);
+        $over = $generator->create_course();
+        $this->add_instance($over, 'fee', $paid + ['enrolenddate' => time() - DAYSECS]);
+        foreach ([$shut, $bare, $warm, $ahead, $over] as $course) {
             $this->set_course_state((int) $course->id, discoverability::STATE_UNLISTED);
         }
 
@@ -1115,5 +1209,20 @@ final class next_action_test extends \advanced_testcase {
             'Control: the next action explains the refusal.'
         );
         $this->assertSame($opens, access::get_next_action((int) $shut->id)['opens'], 'Control: and dates the opening.');
+
+        // Once unmeasured, so that neither course of the pair pays for what the method's first use loads.
+        access::is_course_discoverable((int) $over->id);
+        access::get_next_action((int) $over->id);
+        $listed = [];
+        $explained = [];
+        foreach (['ahead' => $ahead, 'over' => $over] as $name => $course) {
+            access::reset_caches();
+            $listed[$name] = $this->reads(fn() => $this->assertFalse(access::is_course_discoverable((int) $course->id)));
+            access::reset_caches();
+            $explained[$name] = $this->reads(fn() => access::get_next_action((int) $course->id));
+        }
+        $this->assertSame($listed['over'], $listed['ahead'], 'Nor must an opening still ahead, which the listing never reads.');
+        $this->assertSame($opens, access::get_next_action((int) $ahead->id)['opens'], 'Control: the opening ahead has a date.');
+        $this->assertGreaterThan($explained['over'], $explained['ahead'], 'Control: and dating it costs a statement.');
     }
 }

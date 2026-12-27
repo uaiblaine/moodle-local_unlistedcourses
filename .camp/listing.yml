@@ -16,6 +16,9 @@ description: |
     logged in on a site that forces login, so a pasted link shows a preview. It needs a separate
     capability.
 
+  Unlisting acts only where the site's theme or another plugin asks this one: under a theme that
+  does not, Moodle's own course lists keep naming an unlisted course.
+
   The state is edited from the course settings form and from a page of its own in each category's
   navigation, which previews who still sees the category. Two settings choose the default state of
   a new course and of a course restored from a backup that carries none, and a button applies the
@@ -24,7 +27,7 @@ description: |
   state.
 
   Requires Moodle 5.2 on this branch (one branch per Moodle version). It works with the core
-  enrolment methods and, when present, `enrol_apply`, `enrol_conditional` and
+  enrolment methods and, when present, `enrol_apply`, `enrol_autoenrol` and
   `enrol_coursecompleted`. Three capabilities: `local/unlistedcourses:publish`,
   `local/unlistedcourses:managecategorystate` and `local/unlistedcourses:publishcategory`.
 
@@ -35,7 +38,7 @@ description: |
 labels:
   - fully-free
 links:
-  docs: https://github.com/uaiblaine/moodle-local_unlistedcourses/blob/main/docs/developer-guide.md
+  docs: https://github.com/uaiblaine/moodle-local_unlistedcourses/blob/MOODLE_502_STABLE/docs/developer-guide.md
   issues: https://github.com/uaiblaine/moodle-local_unlistedcourses/issues
   changelog: https://github.com/uaiblaine/moodle-local_unlistedcourses/blob/MOODLE_502_STABLE/CHANGELOG.md
 screenshots:

@@ -1333,11 +1333,13 @@ class access {
      * What the current user may do next to join each of these courses, in a fixed number of statements.
      *
      * The batch form of {@see get_next_action()} for a page of courses, ported from the
-     * classifier of the theme's category showcase: it never asks a plugin per course, it reads
+     * classifier of the theme's category showcase: it never asks a plugin per course (save
+     * enrol_apply's last refusal, below), it reads
      * what each plugin's rule reads from the instance and from at most four bulk statements, all
      * array-returning, so the count is the same on PostgreSQL and MariaDB:
      *
-     * 1. the enabled instances of the enabled plugins this class has a rule for, in these courses;
+     * 1. the enabled instances of the enabled plugins this class has a rule for, in these courses,
+     *    whole rows, because enrol_apply's allow_apply() receives the instance;
      * 2. every row the viewer holds, driven by their user id alone (the own-row tests, autoenrol's
      *    "already enrolled" test and the course completed prerequisite all read from it);
      * 3. the viewer's cohorts, only when an instance restricts by one;
@@ -1349,6 +1351,11 @@ class access {
      * answer open where {@see get_next_action()} answers blocked, never the reverse, and it must
      * therefore never decide whether a course may be named: discoverability always goes through
      * {@see filter_courses()}, which asks the plugins.
+     *
+     * enrol_apply drops nothing. allow_apply() refuses a learner's method to whoever applied
+     * to the same course through a method whose role decides applications, which only the plugin can
+     * tell, so it is asked itself, about the methods that pass every other check in a course where the
+     * viewer holds another enrol_apply row; a course they never applied to costs no statement more.
      *
      * The opening date is the exception, because a date is a promise a card prints: it may only
      * err towards null. Before dating an instance the batch reads the two dropped checks
@@ -1394,7 +1401,8 @@ class access {
         }
 
         /* 1. The enabled instances, in each course's own order of methods. A course's instances
-           all come from the chunk it is in, so each course keeps that order whatever the chunks. */
+           all come from the chunk it is in, so each course keeps that order whatever the chunks.
+           The whole row: allow_apply() is handed it and reads fields no rule here does, the method's role among them. */
         [$pluginsql, $pluginparams] = $DB->get_in_or_equal(array_keys($plugins), SQL_PARAMS_NAMED, 'plg');
         $ctxfields = \core\context_helper::get_preload_record_columns_sql('ctx');
         $instances = id_chunks::read(
@@ -1402,9 +1410,7 @@ class access {
             function (array $chunk) use ($DB, $pluginsql, $pluginparams, $ctxfields): array {
                 [$coursesql, $courseparams] = $DB->get_in_or_equal($chunk, SQL_PARAMS_NAMED, 'crs');
                 return $DB->get_records_sql(
-                    "SELECT e.id, e.courseid, e.enrol, e.enrolstartdate, e.enrolenddate, e.password, e.cost,
-                            e.customint1, e.customint3, e.customint4, e.customint5, e.customint6, e.customint8,
-                            e.customtext2, {$ctxfields}
+                    "SELECT e.*, {$ctxfields}
                        FROM {enrol} e
                   LEFT JOIN {context} ctx ON ctx.instanceid = e.courseid AND ctx.contextlevel = :courselevel
                       WHERE e.courseid {$coursesql} AND e.status = :enabled AND e.enrol {$pluginsql}
@@ -1434,9 +1440,13 @@ class access {
         $held = [];
         $incourse = [];
         $active = [];
+        $applied = [];
         foreach ($rows as $row) {
             $held[(int) $row->enrolid] = true;
             $incourse[(int) $row->courseid] = true;
+            if ($row->enrol === 'apply') {
+                $applied[(int) $row->courseid] = true;
+            }
             // An active enrolment as is_enrolled() reads it: the row active, the instance enabled, now inside the window.
             if (self::classify_enrolment($row, $now)['type'] === self::RELATIONSHIP_ENROLLED) {
                 $active[(int) $row->courseid] = true;
@@ -1502,7 +1512,8 @@ class access {
                 (int) ($taken[$id]->live ?? 0),
                 (int) $instance->customint5 === 0 || isset($cohorts[(int) $instance->customint5]),
                 isset($incourse[(int) $instance->courseid]),
-                isset($active[(int) $instance->customint1])
+                isset($active[(int) $instance->customint1]),
+                isset($applied[(int) $instance->courseid])
             );
             $outcome = $judge($instance);
             if ($outcome === null) {
@@ -1536,6 +1547,7 @@ class access {
      * @param bool $incohort Whether the instance admits the viewer by cohort: unrestricted, or a member.
      * @param bool $incourse Whether the viewer holds any row in the instance's course.
      * @param bool $prerequisite Whether the viewer is actively enrolled in the course customint1 names.
+     * @param bool $applied Whether the viewer holds a row on any enrol_apply instance of the instance's course.
      * @return array|null The outcome ({@see outcome()}), or null when the instance offers this viewer nothing to act on.
      */
     private static function batch_outcome(
@@ -1547,7 +1559,8 @@ class access {
         int $live,
         bool $incohort,
         bool $incourse,
-        bool $prerequisite
+        bool $prerequisite,
+        bool $applied
     ): ?array {
         switch ($instance->enrol) {
             case 'self':
@@ -1557,6 +1570,11 @@ class access {
 
             case 'apply':
                 $reason = $holdsrow ? self::BLOCKED_OWN_ROW : self::apply_refusal($instance, $now, $incohort);
+                /* Its last refusal looks at the viewer's rows on the course's other apply methods and at which
+                   roles decide applications there, so the plugin answers it, only where such a row exists. */
+                if ($reason === null && $applied && $plugin->allow_apply($instance) !== true) {
+                    $reason = self::BLOCKED_OFF;
+                }
                 $cap = (int) $instance->customint3;
                 // The count apply_is_full() reads: the rows not ended when the plugin has is_full(), else every row.
                 $count = is_callable([$plugin, 'is_full']) ? $live : $taken;
@@ -1665,7 +1683,9 @@ class access {
     /**
      * Why enrol_apply's allow_apply() refuses, from the instance, in the order it tests.
      *
-     * The viewer's own row and the places limit are not allow_apply()'s and are tested around it.
+     * Its last check, an application held through a method whose role decides applications, is not
+     * read here: a refusal that comes from it is explained by none of these. The viewer's own row
+     * and the places limit are not allow_apply()'s and are tested around it.
      *
      * @param \stdClass $instance Enrol instance of enrol_apply.
      * @param int $now The time the window is judged against.

@@ -1,0 +1,18 @@
+# Local-only extra plugins for moodle-dev's `mdl ci` (bin/lib/local-extras.sh there).
+# GitHub's CI never reads this file, and it is export-ignored: enrol_apply, enrol_autoenrol and
+# enrol_coursecompleted hold the routes and refusal reasons of their own methods, and the tests and
+# mutation gates marked "needs" them skip wherever they are absent. Installing them here lets the
+# local gate and `mdl mutate --fast` run them on both database families.
+#
+# enrol_apply comes from its frozen line, the one that supports Moodle 5.1 and 5.2; the other two
+# checkouts are on their own default branches.
+extra-plugins:
+  - repo: moodle-enrol_apply-frozen
+    path: enrol/apply
+    branches: [MOODLE_502_STABLE]
+  - repo: moodle-enrol_autoenrol
+    path: enrol/autoenrol
+    branches: [MOODLE_502_STABLE]
+  - repo: moodle-enrol_coursecompleted
+    path: enrol/coursecompleted
+    branches: [MOODLE_502_STABLE]
