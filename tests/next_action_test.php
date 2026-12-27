@@ -1170,8 +1170,12 @@ final class next_action_test extends \advanced_testcase {
      * A listing probes unlisted courses nobody is related to, and every one of them is refused by
      * something; the reason is the next action's business, not the listing's. A self instance
      * whose window is shut is refused by enrol_self without a statement, so the course costs the
-     * listing exactly what a course with no route at all costs - the opening date, which asks the
-     * plugin again, included. The next action of the same course does explain it, and dates it.
+     * listing exactly what a course with no route at all costs. The next action of the same course
+     * does explain it, and dates it.
+     *
+     * The opening date is worked out by asking the method again, which costs nothing for enrol_self
+     * once the listing has read for it. A paid method reads the viewer's own row every time it is
+     * asked, so a window still ahead against one already over is the pair that shows a second question.
      *
      * @return void
      */
@@ -1182,7 +1186,12 @@ final class next_action_test extends \advanced_testcase {
         $this->add_instance($shut, 'self', ['customint6' => 1, 'enrolstartdate' => $opens]);
         $bare = $generator->create_course();
         $warm = $generator->create_course();
-        foreach ([$shut, $bare, $warm] as $course) {
+        $paid = ['cost' => 10, 'currency' => 'USD'];
+        $ahead = $generator->create_course();
+        $this->add_instance($ahead, 'fee', $paid + ['enrolstartdate' => $opens]);
+        $over = $generator->create_course();
+        $this->add_instance($over, 'fee', $paid + ['enrolenddate' => time() - DAYSECS]);
+        foreach ([$shut, $bare, $warm, $ahead, $over] as $course) {
             $this->set_course_state((int) $course->id, discoverability::STATE_UNLISTED);
         }
 
@@ -1200,5 +1209,20 @@ final class next_action_test extends \advanced_testcase {
             'Control: the next action explains the refusal.'
         );
         $this->assertSame($opens, access::get_next_action((int) $shut->id)['opens'], 'Control: and dates the opening.');
+
+        // Once unmeasured, so that neither course of the pair pays for what the method's first use loads.
+        access::is_course_discoverable((int) $over->id);
+        access::get_next_action((int) $over->id);
+        $listed = [];
+        $explained = [];
+        foreach (['ahead' => $ahead, 'over' => $over] as $name => $course) {
+            access::reset_caches();
+            $listed[$name] = $this->reads(fn() => $this->assertFalse(access::is_course_discoverable((int) $course->id)));
+            access::reset_caches();
+            $explained[$name] = $this->reads(fn() => access::get_next_action((int) $course->id));
+        }
+        $this->assertSame($listed['over'], $listed['ahead'], 'Nor must an opening still ahead, which the listing never reads.');
+        $this->assertSame($opens, access::get_next_action((int) $ahead->id)['opens'], 'Control: the opening ahead has a date.');
+        $this->assertGreaterThan($explained['over'], $explained['ahead'], 'Control: and dating it costs a statement.');
     }
 }
