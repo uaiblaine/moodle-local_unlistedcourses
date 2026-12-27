@@ -66,9 +66,48 @@ final class string_helper_arguments_test extends \advanced_testcase {
     #[DataProvider('template_provider')]
     public function test_no_string_helper_takes_a_variable(string $relative): void {
         $source = file_get_contents(dirname(__DIR__, 2) . '/' . $relative);
-        preg_match_all('~\{\{#(str|cleanstr)\}\}(.*?)\{\{/\1\}\}~s', $source, $matches);
-        foreach ($matches[2] as $argument) {
+        foreach (self::arguments_of($source) as $argument) {
             $this->assertStringNotContainsString('{{', $argument, "$relative: a string helper argument holds a variable");
         }
+    }
+
+    /**
+     * Every spelling of the helper the scan must read, and what it must not take for one.
+     *
+     * @return array Data sets of [template source, the arguments in it].
+     */
+    public static function spelling_provider(): array {
+        return [
+            'no spaces' => ['{{#str}}key, component, {{name}}{{/str}}', ['key, component, {{name}}']],
+            'spaces inside the tags' => ['{{# str }}key, component, {{name}}{{/ str }}', ['key, component, {{name}}']],
+            'cleanstr, spaced' => ['{{# cleanstr }}key, component, {{name}}{{/ cleanstr }}', ['key, component, {{name}}']],
+            'spaces in one tag only' => ['{{#str}}key, component{{/ str }}', ['key, component']],
+            'two helpers' => ['{{# str }}one, component{{/ str }}{{name}}{{#str}}two, component{{/str}}',
+                ['one, component', 'two, component']],
+            'another helper' => ['{{# quote }}{{name}}{{/ quote }}', []],
+        ];
+    }
+
+    /**
+     * The scan reads the helper as Mustache does, which allows spaces around its name.
+     *
+     * @param string $source A template's source.
+     * @param array $expected The arguments in it, in order.
+     * @return void
+     */
+    #[DataProvider('spelling_provider')]
+    public function test_the_scan_reads_every_spelling_of_the_helper(string $source, array $expected): void {
+        $this->assertSame($expected, self::arguments_of($source));
+    }
+
+    /**
+     * What a template hands to `{{#str}}` and `{{#cleanstr}}`.
+     *
+     * @param string $source The template's source.
+     * @return array The argument of each call, in order.
+     */
+    private static function arguments_of(string $source): array {
+        preg_match_all('~\{\{#\s*(str|cleanstr)\s*\}\}(.*?)\{\{/\s*\1\s*\}\}~s', $source, $matches);
+        return $matches[2];
     }
 }
