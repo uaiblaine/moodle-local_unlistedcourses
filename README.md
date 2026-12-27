@@ -504,7 +504,7 @@ assignment web services that return such a list, one of them about any user of t
 of the global search (courses, course custom fields and course teachers), which ask at most core's
 visibility of the course, once *Include all visible courses* is on or *Searchable courses* is set to
 all the courses the user can access (both are off by default); a badge of the course, or one earned
-by completing the course, whose page anybody with the link can open without logging in; the completion
+by completing it (anybody with the link can open the badge's page without logging in); the completion
 status of another course that requires the unlisted one, shown to every learner tracked there; the
 courses linked to a competency, which a learning plan's "Find courses" and its web service list to
 every logged-in user; and a blog entry associated with a course, which shows the course's short name
