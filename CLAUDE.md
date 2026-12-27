@@ -76,7 +76,7 @@ definition, and none runs on the session model.
 ## Versions
 
 This branch, `MOODLE_502_STABLE`, is the 5.2 line (`supported = [502, 502]`, `MATURITY_STABLE`,
-release `v5.2-r5`), numbered in the 5.2 namespace `20260420XX` from its `$plugin->requires`,
+release `v5.2.0.6`), numbered in the 5.2 namespace `20260420XX` from its `$plugin->requires`,
 `2026042000`; every later change that needs a bump adds 1 to that counter. `main` equals
 `MOODLE_503_STABLE`, the 5.3 line in the 5.3 namespace `20261005XX`, and counts on its own;
 a fix lands on `main` and is cherry-picked here, keeping this branch's `version.php`. 4.5 and 5.1 are not supported. Upgrade steps stay inside the namespace of the branch they live on. The earlier
@@ -280,7 +280,10 @@ before `mdl upgrade` (`php admin/cli/cfg.php --component=local_unlistedcourses -
 - **The next action has two implementations, and only one of them may decide
   discoverability.** `get_next_action()` asks each enrol plugin; `get_next_actions()` reads
   the same rules from at most four bulk statements and drops what SQL cannot read (the self
-  enrolment capability, autoenrol's rule), so it errs towards open by design. Wiring the batch
+  enrolment capability, autoenrol's rule), so it errs towards open by design. `enrol_apply`'s last
+  refusal (an application held through a method whose role decides applications) is not dropped: the
+  batch asks `allow_apply()` itself, only where the viewer holds another apply row in the course, and
+  never copies the rule, which reads role capabilities and recorded role assignments. Wiring the batch
   into `eligible()` or `filter_courses()` would name unlisted courses to people the plugins
   refuse. Its statement-count and parity tests are in `next_action_test`. **The opening date
   (`opens`) errs the other way, towards null**, because a card prints it as a promise: the batch
@@ -318,10 +321,10 @@ before `mdl upgrade` (`php admin/cli/cfg.php --component=local_unlistedcourses -
 - **Run the mutation sweep, not just the suite.** `mutations/gates.conf` holds one hundred and
   ninety-four guards, and each must redden a test; the relist check, its prediction, preview, form and
   site-wide lock have their own spec, `mutations/category_relist.conf` (twenty-five), swept with
-  `--fast` on both database families. The apply, autoenrol and coursecompleted gates need a
-  stack that mounts those plugins: m502 and m502b mount all three. `mdl ci`, and so
-  `mdl mutate --fast`, installs none of them, skips their tests and reads those gates as held
-  by nothing. Adding a
+  `--fast` on both database families. The apply, autoenrol and coursecompleted gates
+  are held by `mdl ci` and `mdl mutate --fast` through `.mdl-ci.yml` (export-ignored, never read
+  by GitHub, whose CI skips those tests), which names their three checkouts as local-only extras
+  on the 5.2 leg: `enrol_apply` from its frozen 5.1 and 5.2 line. Adding a
   guard without a mutation is how untested ones get in. The first sweep found one that reddened nothing — the restore clamp above —
   and it turned out to be wrong code, not a missing test.
 - **Restore into an EXISTING course is a different path from restore into a new one**, and

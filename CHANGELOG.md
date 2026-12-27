@@ -4,7 +4,43 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Unreleased
+## v5.2.0.6 (2026042017) - 2026-12-26
+
+The corrections of the 5.3 line since v5.2-r5: the external audits of 2026-11-25, 2026-12-04 and
+2026-12-05, a teacher whose own enrolment has lapsed, and the audit of 2026-12-22. No database
+changes. Release numbers have four parts from here on: the branch's sixth release is v5.2.0.6.
+
+Version `2026042017`: the corrections of the 5.3 line up to 2026-12-25. No database changes.
+
+### Fixed
+
+- `access::get_next_actions()` no longer answers that a course is open, nor dates its opening, through an
+  `enrol_apply` method that refuses the viewer because they applied to the same course through a method whose
+  role decides applications. Where the viewer holds an application in the course, the batch asks the
+  plugin itself, as `get_next_action()` does; other courses cost no statement more.
+- Cohort names in the category preview are plain text on a site that has switched off "Remove HTML tags from
+  all activity names" (`formatstringstriptags`), where "R&D" was drawn as "R&amp;D". Nothing changes with the
+  setting on.
+- The figures the category preview states are built into their sentences before the template prints them, escaped
+  once. No visible change.
+
+### Changed
+
+- The help texts of the course's and the category's discoverability say when to use each state, with an example.
+- The developer guide and the README name the other places where core still names an unlisted course to anybody
+  logged in, each one read in the code of Moodle 5.2: the global search's course custom field and course teacher
+  areas (disabling the course area alone leaves both), the courses linked to a competency, blog entries associated
+  with a course, the two user web services that return a user's courses, course badges, and a course that another
+  one requires for its completion.
+- The README says that on Moodle 5.2 core's own listings keep naming an unlisted course unless the site's theme asks
+  this plugin, and that programs (`enrol_muprog`) and `enrol_conditional` are supported on the Moodle 5.3 branch only.
+
+### Added
+
+- Tests that read the tree: every page, form and task of the plugin has its login and permission check stated and
+  found in the code, every core search area is either documented as naming an unlisted course or known to ask for
+  access to the course, no template hands a variable to the string helper, and no name is formatted without
+  escaping outside the plain text helper.
 
 Version `2026042016`: the fixes of the 2026-12-04 external audit and of its re-audit of 2026-12-05.
 No database changes.
