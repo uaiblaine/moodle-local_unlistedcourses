@@ -497,15 +497,18 @@ logged-in browser session can call it), the mobile app, the Navigation block,
 course request page all name a category by their own route - and is written down, with what to
 do about each, in [the developer guide](docs/developer-guide.md#73-it-does-not-cover-every-surface).
 More of them name an unlisted **course** to people with no relationship with it: core's
-user profile page, whose "Course details" lists every course the user is enrolled in to anybody
-core lets view that profile (hiding *My courses* through the `hiddenuserfields` setting removes it,
-for listed courses too; a theme can cover the page instead), and two user web services that return
-the same list; three areas of the global search
-(courses, course custom fields and course teachers), which ask at most core's visibility of the
-course, once *Include all visible courses* is on or *Searchable courses* is set to all the courses the
-user can access (both are off by default); the courses linked to a competency, which a learning plan's "Find courses" and its web
-service list to every logged-in user; and a blog entry associated with a course, which shows the
-course's short name to everybody who may read it unless *Enable blog associations* is off.
+user profile page, whose "Course details" lists the courses the user is actively enrolled in to
+anybody core lets view that profile (hiding *My courses* through the `hiddenuserfields` setting
+removes it, for listed courses too; a theme can cover the page instead), and the user, enrolment and
+assignment web services that return such a list, one of them about any user of the site; three areas
+of the global search (courses, course custom fields and course teachers), which ask at most core's
+visibility of the course, once *Include all visible courses* is on or *Searchable courses* is set to
+all the courses the user can access (both are off by default); a badge of the course, or one earned
+by completing it (anybody with the link can open the badge's page without logging in); the completion
+status of another course that requires the unlisted one, shown to every learner tracked there; the
+courses linked to a competency, which a learning plan's "Find courses" and its web service list to
+every logged-in user; and a blog entry associated with a course, which shows the course's short name
+to everybody who may read it unless *Enable blog associations* is off.
 Unlisting is a listing rule, not a permission.
 
 ## Consequences worth knowing
